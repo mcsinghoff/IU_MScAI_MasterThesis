@@ -8,7 +8,6 @@
 4. Repository declarations describe software/infrastructure configuration; they do not prove the historical live deployment.
 5. The researcher's account of supplying analyst judgments describes human involvement; an import key or shared timestamp does not by itself establish the origin of a judgment.
 
-This package was prepared on 12 December 2026 without connecting to the live database, deploying workflows, or modifying historical evaluation/review records.
 
 ## Reference labels, analyst feedback, and predictions
 
