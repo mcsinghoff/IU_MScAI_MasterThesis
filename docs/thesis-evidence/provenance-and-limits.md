@@ -30,11 +30,7 @@ The stored checks show matching paired cohort/context/condition fingerprints, ze
 
 The nonzero `sourceRunNotTreatmentCount` and `sourcePositionMissingCount` values occur because the frozen memories came from the separate source run. They are not, on their own, violations of this frozen-prior-period protocol. The stored `protocolMappingValid` value is true for both evaluations.
 
-## Review measurement and technical validity
 
-The researcher clarifies that the originally proposed five-criterion rubric was not used for the final assessment; the review was limited to technical acceptability. The legacy database criterion fields remain part of the archived import/evaluation encoding. Their presence does not establish tested false-positive suppression, narrowness, preservation of protection, or evidential quality.
-
-The 395/395 automated technical-pass rate and the 370/395 recorded reviewer-acceptance rate answer different questions. Neither establishes that the proposals were accepted by Azure deployment, successfully removed a false positive under replay, or preserved detection of other attacks. No such deployment or replay is evidenced here.
 
 ## Reproducibility boundary
 
