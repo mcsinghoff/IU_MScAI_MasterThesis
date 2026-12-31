@@ -14,7 +14,7 @@ This package was prepared on 12 December 2026 without connecting to the live dat
 
 The initial model predictions, analyst `FEEDBACK`, and evaluation `GROUND_TRUTH`/`ADJUDICATION` are different records with different purposes. Feedback can provide reusable memory; it is not automatically used as the reference label for scoring.
 
-The researcher states that analyst judgments were supplied through the frontend and subsequently persisted in a batch. Batch persistence does not turn a human judgment into an LLM prediction. It also does not by itself identify which judgments were selected by an already-frozen evaluation.
+The researcher states that analyst judgments were supplied through the frontend and subsequently persisted in a batch. It also does not by itself identify which judgments were selected by an already-frozen evaluation.
 
 The existing exports for evaluations 2 and 3 contain **800 reference records with one qualifying vote each**, all carrying the stored analyst/import key `synthetic-generator-oracle-v1`. The relevant import script assigns labels using explicit scenario rules based on event fields and does not consult the model prediction being scored. This establishes the recorded assignment mechanism. It does not establish whether the author reviewed every event separately, approved scenario-level classifications, or supplied additional feedback records outside those selected reference records. Those are distinct aspects of the human labeling procedure.
 
