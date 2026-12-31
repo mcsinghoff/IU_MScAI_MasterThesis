@@ -1,0 +1,55 @@
+{
+  "name": "00 - WAF Triage - Health Check",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "2be55b80-e24f-4b42-9432-48391fd833ad",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  current_database() AS database_name,\n  current_user AS database_user,\n  current_setting('server_version') AS postgres_version,\n  COALESCE((SELECT MAX(version) FROM schema_migration), 0) AS schema_version,\n  to_regclass('public.waf_event') IS NOT NULL AS waf_event_table_exists,\n  to_regclass('public.triage_result') IS NOT NULL AS triage_result_table_exists,\n  to_regclass('public.analyst_validation') IS NOT NULL AS analyst_validation_table_exists,\n  to_regclass('public.memory_item') IS NOT NULL AS memory_item_table_exists,\n  to_regclass('public.experiment_run') IS NOT NULL AS experiment_run_table_exists,\n  NOW() AS checked_at;",
+        "options": {}
+      },
+      "id": "b770708d-47f2-4366-8475-824f2cb6fbc4",
+      "name": "Check WAF Triage Database",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -40,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__POSTGRES_CREDENTIAL_ID__",
+          "name": "Postgres - WAF Triage"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": {
+      "main": [
+        [
+          {
+            "node": "Check WAF Triage Database",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "saveManualExecutions": true
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "applications": [
+    {
+      "applicationKey": "APP-902",
+      "contextFile": "knowledge/applications/APP-902.md"
+    }
+  ],
+  "listeners": [
+    {
+      "listenerKey": "HttpsListener-APP-902-PROD",
+      "applicationKey": "APP-902",
+      "contextFile": "knowledge/listeners/HttpsListener-APP-902-PROD.md",
+      "environment": "PROD"
+    }
+  ]
+}

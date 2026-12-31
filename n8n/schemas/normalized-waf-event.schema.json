@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/normalized-waf-event.schema.json",
+  "title": "Normalized WAF Event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "sourceType",
+    "eventTime",
+    "rule",
+    "request"
+  ],
+  "properties": {
+    "sourceEventId": {
+      "type": ["string", "null"]
+    },
+    "sourceType": {
+      "type": "string",
+      "enum": ["LOG_ANALYTICS_CSV", "LOG_ANALYTICS_API", "OTHER"]
+    },
+    "eventTime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "applicationKey": {
+      "type": ["string", "null"]
+    },
+    "listenerKey": {
+      "type": ["string", "null"]
+    },
+    "hostname": {
+      "type": ["string", "null"]
+    },
+    "environment": {
+      "type": ["string", "null"]
+    },
+    "wafMode": {
+      "type": ["string", "null"],
+      "enum": ["DETECTION", "PREVENTION", null]
+    },
+    "action": {
+      "type": ["string", "null"]
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "group": {
+          "type": ["string", "null"]
+        },
+        "message": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uri"],
+      "properties": {
+        "method": {
+          "type": ["string", "null"]
+        },
+        "uri": {
+          "type": "string"
+        }
+      }
+    },
+    "match": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "properties": {
+        "variable": {
+          "type": ["string", "null"]
+        },
+        "value": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "clientIdPseudonym": {
+      "type": ["string", "null"],
+      "description": "Stable pseudonym only when client-level grouping is required. Do not place raw client IP addresses here."
+    },
+    "additionalContext": {
+      "type": "object",
+      "description": "Small set of additional normalized fields retained only when useful for triage.",
+      "additionalProperties": true
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "schemaVersion": "1.0",
+  "description": "Minimal Azure Application Gateway WAF Log Analytics CSV field contract for WF-01. The export is already anonymized before this contract is applied.",
+  "filters": {
+    "Category": "ApplicationGatewayFirewallLog",
+    "ruleSetType_s": "OWASP CRS",
+    "ruleSetVersion_s": "3.2",
+    "ruleIdPrefix": "9"
+  },
+  "requiredFields": [
+    "requestUri_s",
+    "ruleId_s",
+    "transactionId_g"
+  ],
+  "requiredAnyOf": [
+    [
+      "TimeGenerated",
+      "timeStamp_t"
+    ]
+  ],
+  "fields": [
+    {
+      "name": "TimeGenerated",
+      "purpose": "Stable source timestamp used by the existing WF-01 source-event identity."
+    },
+    {
+      "name": "timeStamp_t",
+      "purpose": "Preferred WAF event timestamp."
+    },
+    {
+      "name": "requestUri_s",
+      "purpose": "Request path/query evidence."
+    },
+    {
+      "name": "Message",
+      "purpose": "Human-readable WAF rule message."
+    },
+    {
+      "name": "details_message_s",
+      "purpose": "Detailed match-location evidence and match-variable extraction."
+    },
+    {
+      "name": "details_line_s",
+      "purpose": "Rule-source line and deterministic source-event identity component."
+    },
+    {
+      "name": "clientIp_s",
+      "purpose": "Anonymized/pseudonymized client correlation only; raw IP addresses are rejected."
+    },
+    {
+      "name": "ruleSetType_s",
+      "purpose": "Ruleset provenance and validation."
+    },
+    {
+      "name": "ruleSetVersion_s",
+      "purpose": "Ruleset-version provenance and validation."
+    },
+    {
+      "name": "ruleId_s",
+      "purpose": "OWASP CRS rule identifier."
+    },
+    {
+      "name": "ruleGroup_s",
+      "purpose": "OWASP CRS rule group/family evidence."
+    },
+    {
+      "name": "action_s",
+      "purpose": "WAF action such as Blocked or Detected."
+    },
+    {
+      "name": "details_data_s",
+      "purpose": "Matched-value evidence."
+    },
+    {
+      "name": "hostname_s",
+      "purpose": "Anonymized host/application routing context."
+    },
+    {
+      "name": "policyId_s",
+      "purpose": "Derives WAF mode and environment from the anonymized policy identifier."
+    },
+    {
+      "name": "policyScopeName_s",
+      "purpose": "Anonymized listener/application scope key."
+    },
+    {
+      "name": "transactionId_g",
+      "purpose": "Correlates rule events belonging to one HTTP transaction."
+    }
+  ]
+}

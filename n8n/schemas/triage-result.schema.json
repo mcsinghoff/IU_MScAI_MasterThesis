@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/schemas/triage-result.schema.json",
+  "title": "WAF Triage Result",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "classification",
+    "confidence",
+    "summary",
+    "evidence",
+    "uncertaintyReasons",
+    "recommendedAction",
+    "exclusionCandidate"
+  ],
+  "properties": {
+    "classification": {
+      "type": "string",
+      "enum": [
+        "TRUE_POSITIVE",
+        "FALSE_POSITIVE",
+        "NEEDS_MANUAL_REVIEW"
+      ]
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 1200
+    },
+    "evidence": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["source", "observation", "reference"],
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "WAF_EVENT",
+              "CRS_RULE",
+              "ORGANIZATION_CONTEXT",
+              "APPLICATION_CONTEXT",
+              "LISTENER_CONTEXT",
+              "VALIDATED_MEMORY"
+            ]
+          },
+          "observation": {
+            "type": "string",
+            "maxLength": 800
+          },
+          "reference": {
+            "type": ["string", "null"],
+            "description": "Stable identifier such as a rule ID, context version ID, or memory ID; null when no stable identifier applies."
+          }
+        }
+      }
+    },
+    "uncertaintyReasons": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "maxLength": 500
+      },
+      "description": "Use an empty array when there are no uncertainty reasons."
+    },
+    "recommendedAction": {
+      "type": "string",
+      "enum": [
+        "RETAIN_PROTECTION",
+        "INVESTIGATE",
+        "CONSIDER_EXCLUSION"
+      ]
+    },
+    "exclusionCandidate": {
+      "type": ["object", "null"],
+      "description": "A candidate only. It must never be applied automatically and is relevant only for analyst-confirmed false positives; use null when no candidate applies.",
+      "additionalProperties": false,
+      "required": ["ruleId", "requestPath", "matchVariable", "rationale"],
+      "properties": {
+        "ruleId": {
+          "type": ["string", "null"]
+        },
+        "requestPath": {
+          "type": ["string", "null"]
+        },
+        "matchVariable": {
+          "type": ["string", "null"]
+        },
+        "rationale": {
+          "type": ["string", "null"],
+          "maxLength": 1200
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,178 @@
+{
+  "name": "04 - WAF Triage - Create Validated Memory",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "analystValidationId",
+              "type": "number"
+            }
+          ]
+        }
+      },
+      "id": "04000000-0000-4000-8000-000000000001",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -760,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const input = $input.first().json;\nconst analystValidationId = Number(input.analystValidationId);\n\nif (!Number.isSafeInteger(analystValidationId) || analystValidationId <= 0) {\n  throw new Error('WF-04 validation failed: analystValidationId must be a positive integer.');\n}\n\nreturn [{ json: { analystValidationId } }];"
+      },
+      "id": "04000000-0000-4000-8000-000000000002",
+      "name": "Validate Memory Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -520,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH requested AS (\n  SELECT $1::bigint AS analyst_validation_id\n)\nSELECT\n  r.analyst_validation_id AS requested_validation_id,\n  av.analyst_validation_id,\n  av.event_id,\n  av.triage_result_id,\n  av.analyst_key,\n  av.validation_purpose,\n  av.classification AS analyst_classification,\n  av.comment,\n  av.reusable_knowledge,\n  av.validated_at,\n  we.application_key,\n  we.listener_key,\n  we.rule_id,\n  cr.rule_family,\n  we.request_uri,\n  we.match_variable,\n  tr.classification AS initial_classification,\n  tr.attempt_number,\n  tr.experiment_run_id,\n  tr.event_id AS triage_event_id,\n  (av.analyst_validation_id IS NOT NULL) AS validation_found,\n  (we.event_id IS NOT NULL) AS event_found,\n  (tr.triage_result_id IS NOT NULL) AS triage_found\nFROM requested r\nLEFT JOIN analyst_validation av\n  ON av.analyst_validation_id = r.analyst_validation_id\nLEFT JOIN waf_event we\n  ON we.event_id = av.event_id\nLEFT JOIN triage_result tr\n  ON tr.triage_result_id = av.triage_result_id\nLEFT JOIN crs_rule cr\n  ON cr.rule_id = we.rule_id;",
+        "options": {
+          "queryReplacement": "={{ [ $json.analystValidationId ] }}"
+        }
+      },
+      "id": "04000000-0000-4000-8000-000000000003",
+      "name": "Load Memory Candidate",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -280,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__POSTGRES_CREDENTIAL_ID__",
+          "name": "Postgres - WAF Triage"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const row = $input.first().json;\n\nfunction asBoolean(value) {\n  return value === true || String(value ?? '').toLowerCase() === 'true';\n}\n\nfunction nullableText(value, maxLength, label) {\n  if (value === null || value === undefined) return null;\n  const text = String(value).trim();\n  if (!text) return null;\n  if (text.length > maxLength || /[\\u0000-\\u001F\\u007F]/.test(text)) {\n    throw new Error(`WF-04 normalization failed: ${label} is invalid.`);\n  }\n  return text;\n}\n\nconst requestedValidationId = Number(row.requested_validation_id);\nif (!asBoolean(row.validation_found)) {\n  throw new Error(`WF-04 memory candidate not found: analyst_validation_id ${requestedValidationId}.`);\n}\nif (String(row.validation_purpose ?? '') !== 'FEEDBACK') {\n  throw new Error('WF-04 memory creation is allowed only for validation_purpose=FEEDBACK.');\n}\nif (!asBoolean(row.reusable_knowledge)) {\n  throw new Error('WF-04 memory creation rejected: reusable_knowledge is not enabled.');\n}\nif (!asBoolean(row.event_found) || !asBoolean(row.triage_found)) {\n  throw new Error('WF-04 memory creation rejected: source event or initial triage result is missing.');\n}\n\nconst eventId = Number(row.event_id);\nconst triageEventId = Number(row.triage_event_id);\nif (!Number.isSafeInteger(eventId) || !Number.isSafeInteger(triageEventId) || eventId !== triageEventId) {\n  throw new Error('WF-04 memory creation rejected: analyst validation and triage result do not reference the same event.');\n}\n\nconst attemptNumber = Number(row.attempt_number);\nif (!Number.isSafeInteger(attemptNumber) || attemptNumber !== 1) {\n  throw new Error('WF-04 memory creation rejected: only the immutable initial triage result (attempt_number=1) may create memory.');\n}\n\nconst fact = String(row.comment ?? '').trim();\nif (!fact) {\n  throw new Error('WF-04 memory creation rejected: reusable knowledge requires a non-empty analyst comment.');\n}\nif (fact.length > 4000 || /[\\u0000]/.test(fact)) {\n  throw new Error('WF-04 memory creation rejected: analyst comment is invalid.');\n}\n\nconst sourceValidationId = Number(row.analyst_validation_id);\nconst sourceTriageResultId = Number(row.triage_result_id);\nif (!Number.isSafeInteger(sourceValidationId) || sourceValidationId <= 0 ||\n    !Number.isSafeInteger(sourceTriageResultId) || sourceTriageResultId <= 0) {\n  throw new Error('WF-04 memory creation rejected: source identifiers are invalid.');\n}\n\nconst applicationKey = nullableText(row.application_key, 256, 'applicationKey');\nconst listenerKey = nullableText(row.listener_key, 256, 'listenerKey');\nconst ruleId = nullableText(row.rule_id, 64, 'ruleId');\nconst ruleFamily = nullableText(row.rule_family, 256, 'ruleFamily');\nconst endpointPattern = nullableText(row.request_uri, 4096, 'endpointPattern');\nconst matchVariablePattern = nullableText(row.match_variable, 2048, 'matchVariablePattern');\nconst analystClassification = nullableText(row.analyst_classification, 64, 'analystClassification');\nconst initialClassification = nullableText(row.initial_classification, 64, 'initialClassification');\n\nconst allowedClassifications = new Set([\n  'TRUE_POSITIVE',\n  'FALSE_POSITIVE',\n  'NEEDS_MANUAL_REVIEW',\n]);\nif (!allowedClassifications.has(analystClassification) || !allowedClassifications.has(initialClassification)) {\n  throw new Error('WF-04 memory creation rejected: source classification is invalid.');\n}\nif (!applicationKey && !listenerKey) {\n  throw new Error('WF-04 memory creation rejected: an application or listener scope is required.');\n}\nif (!ruleId && !ruleFamily) {\n  throw new Error('WF-04 memory creation rejected: a rule ID or rule-family scope is required.');\n}\n\nconst structuredMemory = {\n  schemaVersion: 1,\n  normalization: 'DETERMINISTIC_EXACT_V1',\n  sourceValidationId,\n  sourceEventId: eventId,\n  sourceTriageResultId,\n  sourceAttemptNumber: attemptNumber,\n  analystClassification,\n  initialClassification,\n  applicationKey,\n  listenerKey,\n  ruleId,\n  ruleFamily,\n  endpointPattern,\n  matchVariablePattern,\n  fact,\n};\n\nreturn [{\n  json: {\n    sourceValidationId,\n    applicationKey,\n    listenerKey,\n    ruleId,\n    ruleFamily,\n    endpointPattern,\n    matchVariablePattern,\n    fact,\n    structuredMemory,\n    structuredMemoryJson: JSON.stringify(structuredMemory),\n  },\n}];"
+      },
+      "id": "04000000-0000-4000-8000-000000000004",
+      "name": "Normalize Validated Memory",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -40,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH input AS (\n  SELECT\n    $1::bigint AS source_validation_id,\n    NULLIF($2::text, '') AS application_key,\n    NULLIF($3::text, '') AS listener_key,\n    NULLIF($4::text, '') AS rule_id,\n    NULLIF($5::text, '') AS rule_family,\n    NULLIF($6::text, '') AS endpoint_pattern,\n    NULLIF($7::text, '') AS match_variable_pattern,\n    $8::text AS fact,\n    $9::jsonb AS structured_memory\n),\nlocked AS (\n  SELECT\n    i.*,\n    pg_advisory_xact_lock(\n      hashtextextended('wf04-memory:' || i.source_validation_id::text, 0)\n    ) AS lock_token\n  FROM input i\n),\nstate AS (\n  SELECT\n    l.*,\n    latest_memory.memory_id AS latest_memory_id,\n    latest_memory.version AS latest_version,\n    current_memory.memory_id AS current_memory_id,\n    current_memory.version AS current_version,\n    current_memory.application_key AS current_application_key,\n    current_memory.listener_key AS current_listener_key,\n    current_memory.rule_id AS current_rule_id,\n    current_memory.rule_family AS current_rule_family,\n    current_memory.endpoint_pattern AS current_endpoint_pattern,\n    current_memory.match_variable_pattern AS current_match_variable_pattern,\n    current_memory.fact AS current_fact,\n    current_memory.structured_memory AS current_structured_memory,\n    (\n      current_memory.memory_id IS NOT NULL\n      AND current_memory.application_key IS NOT DISTINCT FROM l.application_key\n      AND current_memory.listener_key IS NOT DISTINCT FROM l.listener_key\n      AND current_memory.rule_id IS NOT DISTINCT FROM l.rule_id\n      AND current_memory.rule_family IS NOT DISTINCT FROM l.rule_family\n      AND current_memory.endpoint_pattern IS NOT DISTINCT FROM l.endpoint_pattern\n      AND current_memory.match_variable_pattern IS NOT DISTINCT FROM l.match_variable_pattern\n      AND current_memory.fact = l.fact\n      AND current_memory.structured_memory = l.structured_memory\n    ) AS is_same\n  FROM locked l\n  LEFT JOIN LATERAL (\n    SELECT\n      mi.memory_id,\n      mi.version\n    FROM memory_item mi\n    WHERE mi.source_validation_id = l.source_validation_id\n    ORDER BY mi.version DESC, mi.memory_id DESC\n    LIMIT 1\n  ) AS latest_memory ON true\n  LEFT JOIN LATERAL (\n    SELECT\n      mi.memory_id,\n      mi.version,\n      mi.application_key,\n      mi.listener_key,\n      mi.rule_id,\n      mi.rule_family,\n      mi.endpoint_pattern,\n      mi.match_variable_pattern,\n      mi.fact,\n      mi.structured_memory\n    FROM memory_item mi\n    WHERE mi.source_validation_id = l.source_validation_id\n      AND mi.status = 'VALIDATED'\n    ORDER BY mi.version DESC, mi.memory_id DESC\n    LIMIT 1\n  ) AS current_memory ON true\n),\nretired AS (\n  UPDATE memory_item mi\n  SET\n    status = 'SUPERSEDED',\n    retired_at = now()\n  FROM state s\n  WHERE s.current_memory_id IS NOT NULL\n    AND NOT s.is_same\n    AND mi.memory_id = s.current_memory_id\n  RETURNING mi.memory_id\n),\ninserted AS (\n  INSERT INTO memory_item (\n    application_key,\n    listener_key,\n    rule_id,\n    rule_family,\n    endpoint_pattern,\n    match_variable_pattern,\n    fact,\n    structured_memory,\n    status,\n    version,\n    source_validation_id,\n    supersedes_memory_id\n  )\n  SELECT\n    s.application_key,\n    s.listener_key,\n    s.rule_id,\n    s.rule_family,\n    s.endpoint_pattern,\n    s.match_variable_pattern,\n    s.fact,\n    s.structured_memory,\n    'VALIDATED',\n    COALESCE(s.latest_version, 0) + 1,\n    s.source_validation_id,\n    COALESCE(s.current_memory_id, s.latest_memory_id)\n  FROM state s\n  LEFT JOIN retired r\n    ON r.memory_id = s.current_memory_id\n  WHERE s.current_memory_id IS NULL\n     OR NOT s.is_same\n  RETURNING\n    memory_id,\n    application_key,\n    listener_key,\n    rule_id,\n    rule_family,\n    endpoint_pattern,\n    match_variable_pattern,\n    fact,\n    structured_memory,\n    status,\n    version,\n    source_validation_id,\n    supersedes_memory_id,\n    created_at,\n    retired_at\n),\nresolved AS (\n  SELECT\n    i.*,\n    CASE\n      WHEN i.supersedes_memory_id IS NULL THEN 'CREATED'\n      ELSE 'SUPERSEDED_AND_CREATED'\n    END AS memory_action\n  FROM inserted i\n\n  UNION ALL\n\n  SELECT\n    mi.memory_id,\n    mi.application_key,\n    mi.listener_key,\n    mi.rule_id,\n    mi.rule_family,\n    mi.endpoint_pattern,\n    mi.match_variable_pattern,\n    mi.fact,\n    mi.structured_memory,\n    mi.status,\n    mi.version,\n    mi.source_validation_id,\n    mi.supersedes_memory_id,\n    mi.created_at,\n    mi.retired_at,\n    'EXISTING' AS memory_action\n  FROM state s\n  JOIN memory_item mi\n    ON mi.memory_id = s.current_memory_id\n  WHERE s.is_same\n)\nSELECT\n  memory_id,\n  application_key,\n  listener_key,\n  rule_id,\n  rule_family,\n  endpoint_pattern,\n  match_variable_pattern,\n  fact,\n  structured_memory,\n  status,\n  version,\n  source_validation_id,\n  supersedes_memory_id,\n  created_at,\n  retired_at,\n  memory_action\nFROM resolved;",
+        "options": {
+          "queryReplacement": "={{ [ $json.sourceValidationId, $json.applicationKey, $json.listenerKey, $json.ruleId, $json.ruleFamily, $json.endpointPattern, $json.matchVariablePattern, $json.fact, $json.structuredMemoryJson ] }}"
+        }
+      },
+      "id": "04000000-0000-4000-8000-000000000005",
+      "name": "Create or Supersede Validated Memory",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        200,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__POSTGRES_CREDENTIAL_ID__",
+          "name": "Postgres - WAF Triage"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const row = $input.first().json;\n\nconst memoryId = Number(row.memory_id);\nconst version = Number(row.version);\nconst sourceValidationId = Number(row.source_validation_id);\nconst memoryAction = String(row.memory_action ?? '');\nconst status = String(row.status ?? '');\n\nif (!Number.isSafeInteger(memoryId) || memoryId <= 0) {\n  throw new Error('WF-04 persistence failed: no valid memory_item row was resolved.');\n}\nif (!Number.isSafeInteger(version) || version <= 0) {\n  throw new Error('WF-04 persistence failed: memory version is invalid.');\n}\nif (!Number.isSafeInteger(sourceValidationId) || sourceValidationId <= 0) {\n  throw new Error('WF-04 persistence failed: source validation ID is invalid.');\n}\nif (!['CREATED', 'SUPERSEDED_AND_CREATED', 'EXISTING'].includes(memoryAction)) {\n  throw new Error('WF-04 persistence failed: memory action is invalid.');\n}\nif (status !== 'VALIDATED') {\n  throw new Error('WF-04 persistence failed: resolved memory is not VALIDATED.');\n}\n\nlet structuredMemory = row.structured_memory ?? {};\nif (typeof structuredMemory === 'string') {\n  try {\n    structuredMemory = JSON.parse(structuredMemory);\n  } catch {\n    throw new Error('WF-04 persistence failed: structured memory is not valid JSON.');\n  }\n}\nif (!structuredMemory || typeof structuredMemory !== 'object' || Array.isArray(structuredMemory)) {\n  throw new Error('WF-04 persistence failed: structured memory is invalid.');\n}\n\nconst fact = String(row.fact ?? '').trim();\nif (!fact) {\n  throw new Error('WF-04 persistence failed: resolved memory fact is empty.');\n}\n\nreturn [{\n  json: {\n    memoryId,\n    memoryAction,\n    status,\n    version,\n    sourceValidationId,\n    supersedesMemoryId: row.supersedes_memory_id === null || row.supersedes_memory_id === undefined\n      ? null\n      : Number(row.supersedes_memory_id),\n    applicationKey: row.application_key ?? null,\n    listenerKey: row.listener_key ?? null,\n    ruleId: row.rule_id ?? null,\n    ruleFamily: row.rule_family ?? null,\n    endpointPattern: row.endpoint_pattern ?? null,\n    matchVariablePattern: row.match_variable_pattern ?? null,\n    fact,\n    structuredMemory,\n    createdAt: row.created_at ?? null,\n  },\n}];"
+      },
+      "id": "04000000-0000-4000-8000-000000000006",
+      "name": "Build Memory Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate Memory Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Memory Request": {
+      "main": [
+        [
+          {
+            "node": "Load Memory Candidate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Memory Candidate": {
+      "main": [
+        [
+          {
+            "node": "Normalize Validated Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Validated Memory": {
+      "main": [
+        [
+          {
+            "node": "Create or Supersede Validated Memory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create or Supersede Validated Memory": {
+      "main": [
+        [
+          {
+            "node": "Build Memory Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "saveManualExecutions": true
+  }
+}

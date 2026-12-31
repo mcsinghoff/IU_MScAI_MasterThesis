@@ -1,0 +1,358 @@
+{
+  "evidence_id": "E02",
+  "source": "Researcher-supplied SQL; parameters cross-checked against the archived WF-07 exports.",
+  "received_date": "2026-12-12",
+  "database_executed_by_assistant": false,
+  "evaluations": [
+    {
+      "evaluation_id": 2,
+      "evaluation_name": "WF07-JULY-2026-R2-R3-FINAL",
+      "created_at_utc": "2026-09-19 07:11:37.992877+00",
+      "protocol": "TEMPORAL_HOLDOUT_FROZEN_MEMORY",
+      "metric_algorithm_version": "WF07_PAIRED_STRICT_ABSTENTION_V2",
+      "bootstrap_iterations": 1000,
+      "bootstrap_seed": 20260902,
+      "dataset_fingerprint": "f7072f444e41f7053d2f649254f42bfd",
+      "source_revision": "sha256:334024b6a8a4bc0a8a0b10e3b4a0dbfc0880f31a04fe6b4945211f3ec7732857",
+      "parameters": {
+        "costCurrency": "USD",
+        "datasetCounts": {
+          "cohortSize": 400,
+          "evaluationEnd": "2026-07-31T23:11:48+00:00",
+          "consensusCount": 0,
+          "evaluationStart": "2026-07-01T00:43:24+00:00",
+          "adjudicatedCount": 0,
+          "singleExpertCount": 400,
+          "cohortMismatchCount": 0,
+          "missingBaselineResultCount": 0,
+          "unresolvedGroundTruthCount": 0,
+          "missingTreatmentResultCount": 0,
+          "baselineMemoryRetrievalCount": 0,
+          "treatmentMemoryHitEventCount": 300,
+          "treatmentMemoryRetrievalCount": 300,
+          "baselineExtraAttempt1ResultCount": 0,
+          "treatmentExtraAttempt1ResultCount": 0,
+          "treatmentMemorySourceNotBeforeTestCount": 0,
+          "treatmentMemorySourceTimeMissingEventCount": 0,
+          "treatmentMemoryExactSourceDuplicateEventCount": 0,
+          "treatmentMemorySourceFromEvaluatedRunEventCount": 0
+        },
+        "pairingSnapshot": {
+          "cohortFingerprint": "2b84b55f20cdc9dd3076ddbbc26baa3d",
+          "contextFingerprint": "28071c318618beaecb4c6ee7e8f744e9",
+          "conditionFingerprint": "d3649606b2e072a37f9cfd8b65f78f54",
+          "cohortFingerprintMatch": true,
+          "baselineDefinitionFound": true,
+          "contextFingerprintMatch": true,
+          "treatmentDefinitionFound": true,
+          "conditionFingerprintMatch": true,
+          "treatmentClonedFromBaseline": true
+        },
+        "artifactRevision": "sha256:334024b6a8a4bc0a8a0b10e3b4a0dbfc0880f31a04fe6b4945211f3ec7732857",
+        "protocolEvidence": {
+          "baseline": {
+            "memoryEnabled": false,
+            "memoryProtocol": "NONE",
+            "definitionFound": true
+          },
+          "treatment": {
+            "memoryEnabled": true,
+            "memoryProtocol": "FROZEN_PRIOR_PERIOD",
+            "definitionFound": true,
+            "memorySourceMode": "POST_HOC_FEEDBACK",
+            "sourceMaxEventTime": "2026-06-30T22:10:53+00:00",
+            "recordedSnapshotCount": 18,
+            "memorySourceExperimentRunId": 1,
+            "recordedSnapshotFingerprint": "aa5c16237b4a67540985c624de8d15c9"
+          },
+          "retrievals": {
+            "count": 300,
+            "distinctMemoryCount": 18,
+            "outsideSnapshotCount": 0,
+            "sameEventSourceCount": 0,
+            "sourceTimeMissingCount": 0,
+            "sameOrFutureSourceCount": 0,
+            "sourceResultMissingCount": 0,
+            "sourcePositionMissingCount": 300,
+            "sourceRunNotTreatmentCount": 300,
+            "targetPositionMissingCount": 0,
+            "sourceFromEvaluatedRunCount": 0,
+            "snapshotMetadataMismatchCount": 0,
+            "sourceRunNotMemorySourceCount": 0
+          },
+          "schemaVersion": 1,
+          "frozenSnapshot": {
+            "actualCount": 18,
+            "actualFingerprint": "aa5c16237b4a67540985c624de8d15c9",
+            "metadataMismatchCount": 0,
+            "sourceRunMismatchCount": 0,
+            "sourceTimeMissingCount": 0,
+            "sourceResultMissingCount": 0,
+            "sourceFromEvaluatedRunCount": 0,
+            "fingerprintMatchesDefinition": true,
+            "sourceAfterRecordedCutoffCount": 0,
+            "sourceNotBeforeEvaluationCount": 0
+          },
+          "memorySourceRun": {
+            "found": true,
+            "status": "COMPLETED",
+            "sourceMode": "POST_HOC_FEEDBACK",
+            "feedbackCount": 208,
+            "memoryEnabled": false,
+            "memoryProtocol": "NONE",
+            "experimentRunId": 1,
+            "actualMaxEventTime": "2026-06-30T22:10:53+00:00",
+            "sourceModeConsistent": true,
+            "recordedMaxEventTimeMatches": true,
+            "validatedReusableMemoryCount": 18,
+            "feedbackBeforeCompletionCount": 0
+          },
+          "algorithmVersion": "WF07_PROTOCOL_PROVENANCE_V2",
+          "evaluationBounds": {
+            "end": "2026-07-31T23:11:48+00:00",
+            "start": "2026-07-01T00:43:24+00:00"
+          },
+          "protocolMappingValid": true,
+          "expectedEvaluationProtocol": "TEMPORAL_HOLDOUT_FROZEN_MEMORY",
+          "requiredBaselineMemoryProtocol": "NONE",
+          "requiredTreatmentMemoryProtocol": "FROZEN_PRIOR_PERIOD"
+        },
+        "baselineRunSnapshot": {
+          "status": "COMPLETED",
+          "runName": "EXP-JULY-BASELINE-400-V1",
+          "modelName": "gpt-5.5",
+          "modelVersion": null,
+          "configuration": {
+            "textVerbosity": "medium",
+            "reasoningEffort": "medium"
+          },
+          "memoryEnabled": false,
+          "modelProvider": "OpenAI",
+          "promptVersion": "waf-triage-v1",
+          "experimentRunId": 2
+        },
+        "inputCostPerMillion": 0,
+        "outputCostPerMillion": 0,
+        "treatmentRunSnapshot": {
+          "status": "COMPLETED",
+          "runName": "EXP-JULY-FROZEN-MEMORY-400-V1",
+          "modelName": "gpt-5.5",
+          "modelVersion": null,
+          "configuration": {
+            "textVerbosity": "medium",
+            "reasoningEffort": "medium"
+          },
+          "memoryEnabled": true,
+          "modelProvider": "OpenAI",
+          "promptVersion": "waf-triage-v1",
+          "experimentRunId": 3
+        },
+        "temporalHoldoutLeakageCheckApplied": true
+      },
+      "baseline_experiment_run_id": 2,
+      "baseline_model_name": "gpt-5.5",
+      "baseline_model_version": null,
+      "baseline_prompt_version": "waf-triage-v1",
+      "baseline_configuration": {
+        "textVerbosity": "medium",
+        "reasoningEffort": "medium"
+      },
+      "treatment_experiment_run_id": 3,
+      "treatment_model_name": "gpt-5.5",
+      "treatment_model_version": null,
+      "treatment_prompt_version": "waf-triage-v1",
+      "treatment_configuration": {
+        "textVerbosity": "medium",
+        "reasoningEffort": "medium"
+      },
+      "archive_crosscheck": {
+        "archive_sha256": "f85a0015f6c29db0246be13aa26705affb3943e0de4c267098995af2b24e042d",
+        "path": "results/wf07/2026-07-artificial-data-1000/wf07-evaluation-2-613cbff51fedaa524925b0e91d471cff.json",
+        "url": "https://github.com/mcsinghoff/IU_MScAI_MasterThesis/blob/main/results/wf07/2026-07-artificial-data-1000/wf07-evaluation-2-613cbff51fedaa524925b0e91d471cff.json",
+        "parameters_equal_supplied_sql": true,
+        "input_fingerprint": "613cbff51fedaa524925b0e91d471cff",
+        "event_count": 400,
+        "ground_truth_analyst_keys": [
+          "synthetic-generator-oracle-v1"
+        ],
+        "ground_truth_single_vote_event_count": 400,
+        "ground_truth_adjudication_event_count": 0
+      }
+    },
+    {
+      "evaluation_id": 3,
+      "evaluation_name": "WF07-AUGUST-2026-R4-R5-FINAL",
+      "created_at_utc": "2026-09-19 07:33:32.767418+00",
+      "protocol": "TEMPORAL_HOLDOUT_FROZEN_MEMORY",
+      "metric_algorithm_version": "WF07_PAIRED_STRICT_ABSTENTION_V2",
+      "bootstrap_iterations": 1000,
+      "bootstrap_seed": 20260902,
+      "dataset_fingerprint": "3e22028c64bdd5638cb19a44d568060a",
+      "source_revision": "sha256:334024b6a8a4bc0a8a0b10e3b4a0dbfc0880f31a04fe6b4945211f3ec7732857",
+      "parameters": {
+        "costCurrency": "USD",
+        "datasetCounts": {
+          "cohortSize": 400,
+          "evaluationEnd": "2026-08-31T23:08:36+00:00",
+          "consensusCount": 0,
+          "evaluationStart": "2026-08-01T00:42:22+00:00",
+          "adjudicatedCount": 0,
+          "singleExpertCount": 400,
+          "cohortMismatchCount": 0,
+          "missingBaselineResultCount": 0,
+          "unresolvedGroundTruthCount": 0,
+          "missingTreatmentResultCount": 0,
+          "baselineMemoryRetrievalCount": 0,
+          "treatmentMemoryHitEventCount": 260,
+          "treatmentMemoryRetrievalCount": 260,
+          "baselineExtraAttempt1ResultCount": 0,
+          "treatmentExtraAttempt1ResultCount": 0,
+          "treatmentMemorySourceNotBeforeTestCount": 0,
+          "treatmentMemorySourceTimeMissingEventCount": 0,
+          "treatmentMemoryExactSourceDuplicateEventCount": 0,
+          "treatmentMemorySourceFromEvaluatedRunEventCount": 0
+        },
+        "pairingSnapshot": {
+          "cohortFingerprint": "26a88f353492746c9fd746b52977f790",
+          "contextFingerprint": "28071c318618beaecb4c6ee7e8f744e9",
+          "conditionFingerprint": "d3649606b2e072a37f9cfd8b65f78f54",
+          "cohortFingerprintMatch": true,
+          "baselineDefinitionFound": true,
+          "contextFingerprintMatch": true,
+          "treatmentDefinitionFound": true,
+          "conditionFingerprintMatch": true,
+          "treatmentClonedFromBaseline": true
+        },
+        "artifactRevision": "sha256:334024b6a8a4bc0a8a0b10e3b4a0dbfc0880f31a04fe6b4945211f3ec7732857",
+        "protocolEvidence": {
+          "baseline": {
+            "memoryEnabled": false,
+            "memoryProtocol": "NONE",
+            "definitionFound": true
+          },
+          "treatment": {
+            "memoryEnabled": true,
+            "memoryProtocol": "FROZEN_PRIOR_PERIOD",
+            "definitionFound": true,
+            "memorySourceMode": "POST_HOC_FEEDBACK",
+            "sourceMaxEventTime": "2026-06-30T22:10:53+00:00",
+            "recordedSnapshotCount": 18,
+            "memorySourceExperimentRunId": 1,
+            "recordedSnapshotFingerprint": "aa5c16237b4a67540985c624de8d15c9"
+          },
+          "retrievals": {
+            "count": 260,
+            "distinctMemoryCount": 18,
+            "outsideSnapshotCount": 0,
+            "sameEventSourceCount": 0,
+            "sourceTimeMissingCount": 0,
+            "sameOrFutureSourceCount": 0,
+            "sourceResultMissingCount": 0,
+            "sourcePositionMissingCount": 260,
+            "sourceRunNotTreatmentCount": 260,
+            "targetPositionMissingCount": 0,
+            "sourceFromEvaluatedRunCount": 0,
+            "snapshotMetadataMismatchCount": 0,
+            "sourceRunNotMemorySourceCount": 0
+          },
+          "schemaVersion": 1,
+          "frozenSnapshot": {
+            "actualCount": 18,
+            "actualFingerprint": "aa5c16237b4a67540985c624de8d15c9",
+            "metadataMismatchCount": 0,
+            "sourceRunMismatchCount": 0,
+            "sourceTimeMissingCount": 0,
+            "sourceResultMissingCount": 0,
+            "sourceFromEvaluatedRunCount": 0,
+            "fingerprintMatchesDefinition": true,
+            "sourceAfterRecordedCutoffCount": 0,
+            "sourceNotBeforeEvaluationCount": 0
+          },
+          "memorySourceRun": {
+            "found": true,
+            "status": "COMPLETED",
+            "sourceMode": "POST_HOC_FEEDBACK",
+            "feedbackCount": 208,
+            "memoryEnabled": false,
+            "memoryProtocol": "NONE",
+            "experimentRunId": 1,
+            "actualMaxEventTime": "2026-06-30T22:10:53+00:00",
+            "sourceModeConsistent": true,
+            "recordedMaxEventTimeMatches": true,
+            "validatedReusableMemoryCount": 18,
+            "feedbackBeforeCompletionCount": 0
+          },
+          "algorithmVersion": "WF07_PROTOCOL_PROVENANCE_V2",
+          "evaluationBounds": {
+            "end": "2026-08-31T23:08:36+00:00",
+            "start": "2026-08-01T00:42:22+00:00"
+          },
+          "protocolMappingValid": true,
+          "expectedEvaluationProtocol": "TEMPORAL_HOLDOUT_FROZEN_MEMORY",
+          "requiredBaselineMemoryProtocol": "NONE",
+          "requiredTreatmentMemoryProtocol": "FROZEN_PRIOR_PERIOD"
+        },
+        "baselineRunSnapshot": {
+          "status": "COMPLETED",
+          "runName": "EXP-AUGUST-BASELINE-400-V1",
+          "modelName": "gpt-5.5",
+          "modelVersion": null,
+          "configuration": {
+            "textVerbosity": "medium",
+            "reasoningEffort": "medium"
+          },
+          "memoryEnabled": false,
+          "modelProvider": "OpenAI",
+          "promptVersion": "waf-triage-v1",
+          "experimentRunId": 4
+        },
+        "inputCostPerMillion": 0,
+        "outputCostPerMillion": 0,
+        "treatmentRunSnapshot": {
+          "status": "COMPLETED",
+          "runName": "EXP-AUGUST-FROZEN-MEMORY-400-V1",
+          "modelName": "gpt-5.5",
+          "modelVersion": null,
+          "configuration": {
+            "textVerbosity": "medium",
+            "reasoningEffort": "medium"
+          },
+          "memoryEnabled": true,
+          "modelProvider": "OpenAI",
+          "promptVersion": "waf-triage-v1",
+          "experimentRunId": 5
+        },
+        "temporalHoldoutLeakageCheckApplied": true
+      },
+      "baseline_experiment_run_id": 4,
+      "baseline_model_name": "gpt-5.5",
+      "baseline_model_version": null,
+      "baseline_prompt_version": "waf-triage-v1",
+      "baseline_configuration": {
+        "textVerbosity": "medium",
+        "reasoningEffort": "medium"
+      },
+      "treatment_experiment_run_id": 5,
+      "treatment_model_name": "gpt-5.5",
+      "treatment_model_version": null,
+      "treatment_prompt_version": "waf-triage-v1",
+      "treatment_configuration": {
+        "textVerbosity": "medium",
+        "reasoningEffort": "medium"
+      },
+      "archive_crosscheck": {
+        "archive_sha256": "b53b60137f150d427ed8f5020e25a4900860e3630ea9d629722f9f17eab5979d",
+        "path": "results/wf07/2026-08-artificial-data-1000/wf07-evaluation-3-da5160c0c74c404875d30e289c19941b.json",
+        "url": "https://github.com/mcsinghoff/IU_MScAI_MasterThesis/blob/main/results/wf07/2026-08-artificial-data-1000/wf07-evaluation-3-da5160c0c74c404875d30e289c19941b.json",
+        "parameters_equal_supplied_sql": true,
+        "input_fingerprint": "da5160c0c74c404875d30e289c19941b",
+        "event_count": 400,
+        "ground_truth_analyst_keys": [
+          "synthetic-generator-oracle-v1"
+        ],
+        "ground_truth_single_vote_event_count": 400,
+        "ground_truth_adjudication_event_count": 0
+      }
+    }
+  ]
+}

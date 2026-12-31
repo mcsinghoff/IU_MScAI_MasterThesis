@@ -1,0 +1,58 @@
+                event_id
+          experiment_run_id
+                  │
+                  ▼
+          Validate Form Input
+                  │
+                  ▼
+       Load Event + Experiment Run
+                  │
+                  ├── event exists?
+                  ├── run exists?
+                  ├── provider = OpenAI?
+                  │
+                  ▼
+     Existing attempt-1 result?
+             /             \
+           yes              no
+            │                │
+           STOP              ▼
+                       Load CRS metadata
+                       Load static context
+                              │
+                              ▼
+                     MEMORY_ENABLED?
+                       /             \
+                    false             true
+                     │                 │
+              memories=[]      Query VALIDATED
+                     │          prior memories
+                     │          same experiment
+                     │          max 5
+                     │                 │
+                     └────────┬────────┘
+                              ▼
+                      Build context packet
+                              │
+                              ▼
+                    Build waf-triage-v1 prompt
+                              │
+                              ▼
+                       OPENAI CALL
+                         exactly 1
+                              │
+                              ▼
+                    Validate returned JSON
+                              │
+                     invalid  │  valid
+                       │      ▼
+                      STOP  Insert immutable
+                            triage_result
+                              │
+                   ┌──────────┴───────────┐
+                   ▼                      ▼
+          triage_context_usage     memory_retrieval
+                                          only if used
+                   └──────────┬───────────┘
+                              ▼
+                       Compact result

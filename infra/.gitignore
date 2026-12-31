@@ -1,0 +1,12 @@
+# Local deployment data and secrets
+.env
+*.local.bicepparam
+deployment-output*.json
+
+# Generated and editor files
+infrastructure/main.json
+bin/
+obj/
+.DS_Store
+.idea/
+.vscode/

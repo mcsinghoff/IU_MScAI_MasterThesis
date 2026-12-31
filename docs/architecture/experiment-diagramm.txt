@@ -1,0 +1,43 @@
+                 THREE-MONTH DATASET
+                        │
+        ┌───────────────┴────────────────┐
+        │                                │
+        ▼                                ▼
+     MONTH 1                         MONTHS 2–3
+   adaptation                         test set
+        │                                │
+        ▼                                │
+      WF-02                              │
+        │                                │
+        ▼                                │
+      WF-03                              │
+ Expert feedback                         │
+        │                                │
+        ▼                                │
+      WF-04                              │
+ reusable facts                          │
+        │                                │
+        ▼                                │
+  Freeze memory                          │
+     snapshot                            │
+        │                                │
+        │                   ┌────────────┴────────────┐
+        │                   │                         │
+        │                   ▼                         ▼
+        │              BASELINE                  TREATMENT
+        │              Memory OFF                 Memory ON
+        │                   │                         │
+        │                   │              frozen Month-1
+        │                   │                 snapshot
+        │                   │                         │
+        │                   └────────────┬────────────┘
+        │                                │
+        │                                ▼
+        │                              WF-07
+        │                                │
+        │              Precision / Recall / Macro-F1
+        │              FNR / FPR / review rate
+        │              McNemar / paired bootstrap
+        │
+        └── never learns from Months 2–3
+            during primary evaluation

@@ -1,0 +1,285 @@
+{
+  "name": "06 - WAF Triage - Experiment Run Manager",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "WAF Triage - Experiment Run Manager",
+        "formDescription": "Create a baseline/adaptive/frozen experiment run or resume an existing run, then execute WF-06 without manual SQL.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Action",
+              "fieldName": "action",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  { "option": "CREATE_BASELINE" },
+                  { "option": "CREATE_ONLINE_ADAPTIVE" },
+                  { "option": "CREATE_FROZEN_TREATMENT" },
+                  { "option": "RESUME" }
+                ]
+              },
+              "defaultValue": "CREATE_BASELINE",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Run name (create actions)",
+              "fieldName": "runName",
+              "fieldType": "text",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Existing experiment run ID (RESUME only)",
+              "fieldName": "experimentRunId",
+              "fieldType": "number",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Model name (new baseline or standalone online-adaptive run)",
+              "fieldName": "modelName",
+              "fieldType": "text",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Model version (optional)",
+              "fieldName": "modelVersion",
+              "fieldType": "text",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Reasoning effort",
+              "fieldName": "reasoningEffort",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  { "option": "low" },
+                  { "option": "medium" },
+                  { "option": "high" }
+                ]
+              },
+              "defaultValue": "medium",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Text verbosity",
+              "fieldName": "textVerbosity",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  { "option": "low" },
+                  { "option": "medium" },
+                  { "option": "high" }
+                ]
+              },
+              "defaultValue": "medium",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Event IDs (JSON array or comma-separated; create baseline/standalone adaptation)",
+              "fieldName": "eventIds",
+              "fieldType": "textarea",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Event from (ISO-8601, inclusive; alternative to Event IDs)",
+              "fieldName": "eventFrom",
+              "fieldType": "text",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Event until (ISO-8601, exclusive)",
+              "fieldName": "eventUntil",
+              "fieldType": "text",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Application keys filter (date range only)",
+              "fieldName": "applicationKeys",
+              "fieldType": "textarea",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Listener keys filter (date range only)",
+              "fieldName": "listenerKeys",
+              "fieldType": "textarea",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Baseline/source experiment run ID (clone treatment cohort)",
+              "fieldName": "sourceExperimentRunId",
+              "fieldType": "number",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Frozen memory source experiment run ID",
+              "fieldName": "memorySourceExperimentRunId",
+              "fieldType": "number",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Maximum events this execution (1-100; online adaptive uses 1)",
+              "fieldName": "maxEvents",
+              "fieldType": "number",
+              "defaultValue": 25,
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "waf-triage-experiment-run"
+        }
+      },
+      "id": "06r00000-0000-4000-8000-000000000001",
+      "name": "Experiment Run Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [-1000, 120]
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            { "name": "action", "type": "string" },
+            { "name": "runName", "type": "string" },
+            { "name": "experimentRunId", "type": "number" },
+            { "name": "modelName", "type": "string" },
+            { "name": "modelVersion", "type": "string" },
+            { "name": "reasoningEffort", "type": "string" },
+            { "name": "textVerbosity", "type": "string" },
+            { "name": "eventIds", "type": "string" },
+            { "name": "eventFrom", "type": "string" },
+            { "name": "eventUntil", "type": "string" },
+            { "name": "applicationKeys", "type": "string" },
+            { "name": "listenerKeys", "type": "string" },
+            { "name": "sourceExperimentRunId", "type": "number" },
+            { "name": "memorySourceExperimentRunId", "type": "number" },
+            { "name": "maxEvents", "type": "number" }
+          ]
+        }
+      },
+      "id": "06r00000-0000-4000-8000-000000000002",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [-1000, -80]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const input = $input.first().json;\n\nfunction optionalPositiveInteger(value, label) {\n  if (value === null || value === undefined || String(value).trim() === '' || Number(value) === 0) return null;\n  const number = Number(value);\n  if (!Number.isSafeInteger(number) || number <= 0) throw new Error(`WF-06 run management input validation failed: ${label} must be a positive integer.`);\n  return number;\n}\nfunction requiredPositiveInteger(value, label, maximum = Number.MAX_SAFE_INTEGER) {\n  const number = Number(value);\n  if (!Number.isSafeInteger(number) || number <= 0 || number > maximum) throw new Error(`WF-06 run management input validation failed: ${label} must be a positive integer not greater than ${maximum}.`);\n  return number;\n}\nfunction text(value) { return String(value ?? '').trim(); }\nfunction hasValue(value) { return text(value) !== ''; }\nfunction validateIsoPair(from, until) {\n  if (Boolean(from) !== Boolean(until)) throw new Error('WF-06 run management input validation failed: eventFrom and eventUntil must be provided together.');\n  if (from) {\n    const fromMs = Date.parse(from);\n    const untilMs = Date.parse(until);\n    if (!Number.isFinite(fromMs) || !Number.isFinite(untilMs) || fromMs >= untilMs) throw new Error('WF-06 run management input validation failed: eventFrom/eventUntil must be valid ISO-8601 values with eventFrom earlier than eventUntil.');\n  }\n}\n\nconst action = text(input.action || 'CREATE_BASELINE').toUpperCase();\nconst supported = ['CREATE_BASELINE', 'CREATE_ONLINE_ADAPTIVE', 'CREATE_FROZEN_TREATMENT', 'RESUME'];\nif (!supported.includes(action)) throw new Error(`WF-06 run management input validation failed: action must be one of ${supported.join(', ')}.`);\n\nconst runName = text(input.runName);\nconst experimentRunId = optionalPositiveInteger(input.experimentRunId, 'experimentRunId');\nconst sourceExperimentRunId = optionalPositiveInteger(input.sourceExperimentRunId, 'sourceExperimentRunId');\nconst memorySourceExperimentRunId = optionalPositiveInteger(input.memorySourceExperimentRunId, 'memorySourceExperimentRunId');\nconst modelName = text(input.modelName);\nconst modelVersion = text(input.modelVersion);\nconst reasoningEffort = text(input.reasoningEffort || 'medium').toLowerCase();\nconst textVerbosity = text(input.textVerbosity || 'medium').toLowerCase();\nconst maxEvents = requiredPositiveInteger(input.maxEvents || 25, 'maxEvents', 100);\nconst eventIds = text(input.eventIds);\nconst eventFrom = text(input.eventFrom);\nconst eventUntil = text(input.eventUntil);\nconst applicationKeys = text(input.applicationKeys);\nconst listenerKeys = text(input.listenerKeys);\nvalidateIsoPair(eventFrom, eventUntil);\nif (!['low', 'medium', 'high'].includes(reasoningEffort)) throw new Error('WF-06 run management input validation failed: reasoningEffort must be low, medium, or high.');\nif (!['low', 'medium', 'high'].includes(textVerbosity)) throw new Error('WF-06 run management input validation failed: textVerbosity must be low, medium, or high.');\n\nconst explicitCohort = hasValue(eventIds);\nconst dateCohort = hasValue(eventFrom);\nif (explicitCohort && dateCohort) throw new Error('WF-06 run management input validation failed: use Event IDs or a date range, not both.');\nif (!dateCohort && (hasValue(applicationKeys) || hasValue(listenerKeys))) throw new Error('WF-06 run management input validation failed: application/listener filters require a date range.');\n\nif (action === 'RESUME') {\n  if (experimentRunId === null) throw new Error('WF-06 run management input validation failed: RESUME requires experimentRunId.');\n  if (sourceExperimentRunId !== null || memorySourceExperimentRunId !== null || explicitCohort || dateCohort) throw new Error('WF-06 run management input validation failed: RESUME accepts only experimentRunId and maxEvents; cohort/protocol provenance is already frozen.');\n} else {\n  if (experimentRunId !== null) throw new Error('WF-06 run management input validation failed: create actions do not accept experimentRunId.');\n  if (!runName || runName.length > 200) throw new Error('WF-06 run management input validation failed: create actions require a runName of 1-200 characters.');\n}\n\nif (action === 'CREATE_BASELINE') {\n  if (sourceExperimentRunId !== null || memorySourceExperimentRunId !== null) throw new Error('WF-06 run management input validation failed: CREATE_BASELINE does not accept source run IDs.');\n  if (Number(explicitCohort) + Number(dateCohort) !== 1) throw new Error('WF-06 run management input validation failed: CREATE_BASELINE requires Event IDs or a date range.');\n  if (!modelName) throw new Error('WF-06 run management input validation failed: CREATE_BASELINE requires modelName.');\n}\nif (action === 'CREATE_ONLINE_ADAPTIVE') {\n  if (memorySourceExperimentRunId !== null) throw new Error('WF-06 run management input validation failed: CREATE_ONLINE_ADAPTIVE does not accept memorySourceExperimentRunId.');\n  const cohortSources = Number(sourceExperimentRunId !== null) + Number(explicitCohort) + Number(dateCohort);\n  if (cohortSources !== 1) throw new Error('WF-06 run management input validation failed: CREATE_ONLINE_ADAPTIVE requires exactly one cohort source: baseline clone, Event IDs, or date range.');\n  if (sourceExperimentRunId === null && !modelName) throw new Error('WF-06 run management input validation failed: standalone CREATE_ONLINE_ADAPTIVE requires modelName.');\n}\nif (action === 'CREATE_FROZEN_TREATMENT') {\n  if (sourceExperimentRunId === null || memorySourceExperimentRunId === null) throw new Error('WF-06 run management input validation failed: CREATE_FROZEN_TREATMENT requires baseline/source and frozen-memory source run IDs.');\n  if (explicitCohort || dateCohort) throw new Error('WF-06 run management input validation failed: CREATE_FROZEN_TREATMENT clones the baseline cohort and does not accept Event IDs/date range.');\n}\n\nconst runRequest = {\n  action, runName, experimentRunId, sourceExperimentRunId, memorySourceExperimentRunId,\n  modelName, modelVersion, reasoningEffort, textVerbosity,\n};\nreturn [{ json: {\n  action, runName, experimentRunId, sourceExperimentRunId, memorySourceExperimentRunId,\n  modelName, modelVersion, reasoningEffort, textVerbosity, maxEvents,\n  eventIds, eventFrom, eventUntil, applicationKeys, listenerKeys, runRequest,\n} }];"
+      },
+      "id": "06r00000-0000-4000-8000-000000000003",
+      "name": "Normalize Run Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-760, 20]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT public.resolve_experiment_run_v1($1::jsonb) AS run;",
+        "options": {
+          "queryReplacement": "={{ [ JSON.stringify($json.runRequest) ] }}"
+        }
+      },
+      "id": "06r00000-0000-4000-8000-000000000004",
+      "name": "Resolve or Create Experiment Run",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [-500, 20],
+      "credentials": {
+        "postgres": {
+          "id": "__POSTGRES_CREDENTIAL_ID__",
+          "name": "Postgres - WAF Triage"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const normalized = $('Normalize Run Request').first().json;\nlet run = $input.first().json.run;\nif (typeof run === 'string') { try { run = JSON.parse(run); } catch (error) { throw new Error(`WF-06 run management returned invalid JSON: ${error.message}`); } }\nif (!run || typeof run !== 'object' || Array.isArray(run)) throw new Error('WF-06 run management did not return a run object.');\nconst experimentRunId = Number(run.experimentRunId);\nif (!Number.isSafeInteger(experimentRunId) || experimentRunId <= 0) throw new Error('WF-06 run management returned an invalid experimentRunId.');\nconst action = normalized.action;\nlet memoryProtocol = 'AUTO';\nlet sourceExperimentRunId = null;\nlet memorySourceExperimentRunId = null;\nlet eventIds = '';\nlet eventFrom = '';\nlet eventUntil = '';\nlet applicationKeys = '';\nlet listenerKeys = '';\nif (action === 'CREATE_BASELINE') {\n  memoryProtocol = 'NONE'; eventIds = normalized.eventIds; eventFrom = normalized.eventFrom; eventUntil = normalized.eventUntil; applicationKeys = normalized.applicationKeys; listenerKeys = normalized.listenerKeys;\n} else if (action === 'CREATE_ONLINE_ADAPTIVE') {\n  memoryProtocol = 'ONLINE_ADAPTIVE'; sourceExperimentRunId = normalized.sourceExperimentRunId;\n  if (sourceExperimentRunId === null) { eventIds = normalized.eventIds; eventFrom = normalized.eventFrom; eventUntil = normalized.eventUntil; applicationKeys = normalized.applicationKeys; listenerKeys = normalized.listenerKeys; }\n} else if (action === 'CREATE_FROZEN_TREATMENT') {\n  memoryProtocol = 'FROZEN_PRIOR_PERIOD'; sourceExperimentRunId = normalized.sourceExperimentRunId; memorySourceExperimentRunId = normalized.memorySourceExperimentRunId;\n}\nconst wf06Request = {\n  experimentRunId, memoryProtocol, eventIds, eventFrom, eventUntil, applicationKeys, listenerKeys,\n  sourceExperimentRunId: sourceExperimentRunId ?? 0,\n  memorySourceExperimentRunId: memorySourceExperimentRunId ?? 0,\n  maxEvents: normalized.maxEvents,\n};\nreturn [{ json: { run, action, wf06Request } }];"
+      },
+      "id": "06r00000-0000-4000-8000-000000000005",
+      "name": "Build WF-06 Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-240, 20]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "__WF06_WORKFLOW_ID__",
+          "mode": "list",
+          "cachedResultName": "06 - WAF Triage - Experiment Batch"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "experimentRunId": "={{ Number($json.wf06Request.experimentRunId) }}",
+            "memoryProtocol": "={{ $json.wf06Request.memoryProtocol }}",
+            "eventIds": "={{ $json.wf06Request.eventIds }}",
+            "eventFrom": "={{ $json.wf06Request.eventFrom }}",
+            "eventUntil": "={{ $json.wf06Request.eventUntil }}",
+            "applicationKeys": "={{ $json.wf06Request.applicationKeys }}",
+            "listenerKeys": "={{ $json.wf06Request.listenerKeys }}",
+            "sourceExperimentRunId": "={{ Number($json.wf06Request.sourceExperimentRunId) }}",
+            "memorySourceExperimentRunId": "={{ Number($json.wf06Request.memorySourceExperimentRunId) }}",
+            "maxEvents": "={{ Number($json.wf06Request.maxEvents) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            { "id": "experimentRunId", "displayName": "experimentRunId", "required": true, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "removed": false, "type": "number" },
+            { "id": "memoryProtocol", "displayName": "memoryProtocol", "required": true, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "removed": false, "type": "string" },
+            { "id": "eventIds", "displayName": "eventIds", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "removed": false, "type": "string" },
+            { "id": "eventFrom", "displayName": "eventFrom", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "removed": false, "type": "string" },
+            { "id": "eventUntil", "displayName": "eventUntil", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "removed": false, "type": "string" },
+            { "id": "applicationKeys", "displayName": "applicationKeys", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "removed": false, "type": "string" },
+            { "id": "listenerKeys", "displayName": "listenerKeys", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "removed": false, "type": "string" },
+            { "id": "sourceExperimentRunId", "displayName": "sourceExperimentRunId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "removed": false, "type": "number" },
+            { "id": "memorySourceExperimentRunId", "displayName": "memorySourceExperimentRunId", "required": false, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "removed": false, "type": "number" },
+            { "id": "maxEvents", "displayName": "maxEvents", "required": true, "defaultMatch": false, "display": true, "canBeUsedToMatch": true, "removed": false, "type": "number" }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "06r00000-0000-4000-8000-000000000006",
+      "name": "Execute WF-06 Experiment Batch",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [20, 20]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const batch = $input.first().json;\nconst resolved = $('Build WF-06 Request').first().json;\nconst run = resolved.run;\nreturn [{ json: {\n  action: resolved.action,\n  experimentRunId: Number(run.experimentRunId),\n  runName: run.runName,\n  runCreated: Boolean(run.created),\n  runReusedByName: Boolean(run.reusedByRunName),\n  modelProvider: run.modelProvider,\n  modelName: run.modelName,\n  modelVersion: run.modelVersion ?? null,\n  promptVersion: run.promptVersion,\n  sourceExperimentRunId: resolved.wf06Request.sourceExperimentRunId || null,\n  memorySourceExperimentRunId: resolved.wf06Request.memorySourceExperimentRunId || null,\n  memoryProtocol: batch.memoryProtocol ?? resolved.wf06Request.memoryProtocol,\n  runStatus: batch.runStatus ?? run.status,\n  batchState: batch.batchState ?? null,\n  cohortSize: batch.cohortSize ?? null,\n  completedCount: batch.completedCount ?? null,\n  pendingCount: batch.pendingCount ?? null,\n  dispatchedThisInvocation: batch.dispatchedThisInvocation ?? 0,\n  memorySynchronizedThisInvocation: batch.memorySynchronizedThisInvocation ?? false,\n  batch\n} }];"
+      },
+      "id": "06r00000-0000-4000-8000-000000000007",
+      "name": "Build Run Management Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [280, 20]
+    }
+  ],
+  "connections": {
+    "Experiment Run Form": { "main": [[{ "node": "Normalize Run Request", "type": "main", "index": 0 }]] },
+    "When Executed by Another Workflow": { "main": [[{ "node": "Normalize Run Request", "type": "main", "index": 0 }]] },
+    "Normalize Run Request": { "main": [[{ "node": "Resolve or Create Experiment Run", "type": "main", "index": 0 }]] },
+    "Resolve or Create Experiment Run": { "main": [[{ "node": "Build WF-06 Request", "type": "main", "index": 0 }]] },
+    "Build WF-06 Request": { "main": [[{ "node": "Execute WF-06 Experiment Batch", "type": "main", "index": 0 }]] },
+    "Execute WF-06 Experiment Batch": { "main": [[{ "node": "Build Run Management Result", "type": "main", "index": 0 }]] }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {}
+}

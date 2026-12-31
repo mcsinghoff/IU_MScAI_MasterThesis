@@ -1,0 +1,73 @@
+Pager usage is off.
+============================================================
+SYNTHETIC BENCHMARK -- TARGETED PROVENANCE AUDIT V2
+============================================================
+Read-only: June feedback multiplicity, memory creation, and
+June-signature recurrence in July/August paired outcomes.
+No analyst keys, raw payloads, or comments are printed.
+BEGIN
+
+[01] June event coverage and feedback multiplicity
+ june_events | feedback_rows | events_without_feedback | events_with_multiple_feedback | feedback_rows_beyond_first_per_event | events_with_conflicting_feedback_labels | events_with_multiple_analyst_keys | reusable_feedback_rows 
+-------------+---------------+-------------------------+-------------------------------+--------------------------------------+-----------------------------------------+-----------------------------------+------------------------
+         200 |           208 |                       0 |                             8 |                                    8 |                                       2 |                                 8 |                     19
+(1 row)
+
+
+[02] Event IDs requiring June feedback review (no request data)
+ event_id | feedback_rows | distinct_classifications |        classifications         | distinct_analyst_keys | referenced_triage_results | reusable_rows |  first_feedback_recorded_at   |   last_feedback_recorded_at   
+----------+---------------+--------------------------+--------------------------------+-----------------------+---------------------------+---------------+-------------------------------+-------------------------------
+       17 |             2 |                        2 | FALSE_POSITIVE | TRUE_POSITIVE |                     2 |                         1 |             0 | 2026-09-17 14:42:15.953556+00 | 2026-09-17 15:38:22.038984+00
+       20 |             2 |                        2 | FALSE_POSITIVE | TRUE_POSITIVE |                     2 |                         1 |             0 | 2026-09-17 14:42:09.889272+00 | 2026-09-17 15:38:22.038984+00
+       27 |             2 |                        1 | FALSE_POSITIVE                 |                     2 |                         1 |             1 | 2026-09-17 14:42:55.910894+00 | 2026-09-17 15:38:22.038984+00
+       34 |             2 |                        1 | FALSE_POSITIVE                 |                     2 |                         1 |             1 | 2026-09-17 14:42:57.632415+00 | 2026-09-17 15:38:22.038984+00
+       40 |             2 |                        1 | FALSE_POSITIVE                 |                     2 |                         1 |             0 | 2026-09-17 14:43:00.524779+00 | 2026-09-17 15:38:22.038984+00
+       49 |             2 |                        1 | FALSE_POSITIVE                 |                     2 |                         1 |             0 | 2026-09-17 14:43:02.077589+00 | 2026-09-17 15:38:22.038984+00
+       89 |             2 |                        1 | FALSE_POSITIVE                 |                     2 |                         1 |             1 | 2026-09-17 14:41:51.132033+00 | 2026-09-17 15:38:22.038984+00
+      118 |             2 |                        1 | FALSE_POSITIVE                 |                     2 |                         1 |             0 | 2026-09-17 14:42:50.041562+00 | 2026-09-17 15:38:22.038984+00
+(8 rows)
+
+
+[03] Masked June feedback source keys (hash prefix only)
+ analyst_key_hash_prefix |   classification    | feedback_rows | events | reusable_rows |       first_recorded_at       |       last_recorded_at        
+-------------------------+---------------------+---------------+--------+---------------+-------------------------------+-------------------------------
+ 8970040a3290            | FALSE_POSITIVE      |           105 |    105 |             9 | 2026-09-17 15:38:22.038984+00 | 2026-09-17 15:38:22.038984+00
+ 8970040a3290            | NEEDS_MANUAL_REVIEW |            15 |     15 |             1 | 2026-09-17 15:38:22.038984+00 | 2026-09-17 15:38:22.038984+00
+ 8970040a3290            | TRUE_POSITIVE       |            80 |     80 |             8 | 2026-09-17 15:38:22.038984+00 | 2026-09-17 15:38:22.038984+00
+ aa84d2b45e4b            | FALSE_POSITIVE      |             6 |      6 |             1 | 2026-09-17 14:41:51.132033+00 | 2026-09-17 14:43:02.077589+00
+ aa84d2b45e4b            | TRUE_POSITIVE       |             2 |      2 |             0 | 2026-09-17 14:42:09.889272+00 | 2026-09-17 14:42:15.953556+00
+(5 rows)
+
+
+[04] Lifecycle of June reusable feedback and associated memory items
+ june_feedback_records | reusable_feedback_records | reusable_feedback_without_memory | nonreusable_feedback_with_memory | memory_items_from_june_feedback | currently_validated_memory_items | memory_items_retrieved_in_evaluations 
+-----------------------+---------------------------+----------------------------------+----------------------------------+---------------------------------+----------------------------------+---------------------------------------
+                   208 |                        19 |                                1 |                                0 |                              18 |                               18 |                                    18
+(1 row)
+
+
+[05] Feedback/memory creation chronology vs. first treatment inference
+ distinct_used_memories | earliest_source_event  |  latest_source_event   |  earliest_feedback_recorded   |   latest_feedback_recorded    |    earliest_memory_created    |     latest_memory_created     |   first_treatment_inference   | feedback_recorded_after_memory_creation | memories_not_created_before_first_treatment_inference 
+------------------------+------------------------+------------------------+-------------------------------+-------------------------------+-------------------------------+-------------------------------+-------------------------------+-----------------------------------------+-------------------------------------------------------
+                     18 | 2026-06-01 01:51:16+00 | 2026-06-13 19:56:35+00 | 2026-09-17 15:38:22.038984+00 | 2026-09-17 15:38:22.038984+00 | 2026-09-17 15:38:22.038984+00 | 2026-09-17 15:38:22.038984+00 | 2026-09-17 18:26:48.011099+00 |                                       0 |                                                     0
+(1 row)
+
+
+[06] Recurring June signatures vs. held-out paired outcomes
+Signature = (rule_id, application_key, URI path, match_variable).
+Seen-in-June is not equivalent to an exact duplicate or a known label.
+    signature_group    | treatment_memory_hit | events | synthetic_tp_events | synthetic_fp_events | baseline_correct | treatment_correct | treatment_only_correct | baseline_only_correct | baseline_abstentions | treatment_abstentions 
+-----------------------+----------------------+--------+---------------------+---------------------+------------------+-------------------+------------------------+-----------------------+----------------------+-----------------------
+ SEEN_JUNE_SIGNATURE   | t                    |    560 |                 236 |                 324 |              344 |               502 |                    165 |                     7 |                  204 |                    51
+ UNSEEN_JUNE_SIGNATURE | f                    |    240 |                  72 |                 168 |               72 |                72 |                      0 |                     0 |                  168 |                   168
+(2 rows)
+
+
+[07] Completeness check for oracle labels and paired observations
+ heldout_memberships | unique_event_ids | nonunique_or_missing_oracle_labels | nonunique_or_missing_baseline_attempts | nonunique_or_missing_treatment_attempts 
+---------------------+------------------+------------------------------------+----------------------------------------+-----------------------------------------
+                 800 |              800 |                                  0 |                                      0 |                                       0
+(1 row)
+
+COMMIT
+READ-ONLY FOLLOW-UP AUDIT COMPLETE. No database records were changed.

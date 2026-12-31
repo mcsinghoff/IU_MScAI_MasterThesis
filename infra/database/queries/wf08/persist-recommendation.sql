@@ -1,0 +1,1 @@
+SELECT public.wf08_persist_recommendation($1::bigint,$2::integer,$3::integer,ARRAY(SELECT jsonb_array_elements_text($4::jsonb)::bigint ORDER BY 1),$5::jsonb,$6::text,$7::jsonb,$8::jsonb,$9::text,NULLIF($10::text,''),$11::jsonb,$12::text,$13::text) AS result;

@@ -1,0 +1,119 @@
+{
+  "evidence_id": "E04",
+  "source": "Researcher-supplied database query outputs received 2026-12-12.",
+  "database_executed_by_assistant": false,
+  "source_evaluation_ids": [
+    2,
+    3
+  ],
+  "reference_benign_parent_cohort": 492,
+  "development_exclusion_count": 6,
+  "final_cohort_count": 486,
+  "cohort_equation": "492 - 6 = 486",
+  "development_cases": [
+    {
+      "event_id": 210,
+      "event_time_utc": "2026-07-01 17:38:14+00",
+      "source_column_3_unlabelled": "468",
+      "application_key": "APP-002",
+      "rule_id": "942100",
+      "rule_group": "REQUEST-942-APPLICATION-ATTACK-SQLI",
+      "recorded_development_output_count": 1,
+      "first_development_output_at_utc": "2026-11-07 17:30:28.916863+00",
+      "last_development_output_at_utc": "2026-11-07 17:30:28.916863+00",
+      "exclusion_reason": "Prior use during WF-08 development; excluded from the final RQ2 evaluation cohort.",
+      "individual_debugging_issue": "Not recorded in the supplied aggregate output."
+    },
+    {
+      "event_id": 265,
+      "event_time_utc": "2026-07-06 00:09:16+00",
+      "source_column_3_unlabelled": "468",
+      "application_key": "APP-002",
+      "rule_id": "942100",
+      "rule_group": "REQUEST-942-APPLICATION-ATTACK-SQLI",
+      "recorded_development_output_count": 1,
+      "first_development_output_at_utc": "2026-11-07 18:09:45.775171+00",
+      "last_development_output_at_utc": "2026-11-07 18:09:45.775171+00",
+      "exclusion_reason": "Prior use during WF-08 development; excluded from the final RQ2 evaluation cohort.",
+      "individual_debugging_issue": "Not recorded in the supplied aggregate output."
+    },
+    {
+      "event_id": 298,
+      "event_time_utc": "2026-07-08 13:05:42+00",
+      "source_column_3_unlabelled": "468",
+      "application_key": "APP-002",
+      "rule_id": "942100",
+      "rule_group": "REQUEST-942-APPLICATION-ATTACK-SQLI",
+      "recorded_development_output_count": 1,
+      "first_development_output_at_utc": "2026-11-07 18:14:11.248589+00",
+      "last_development_output_at_utc": "2026-11-07 18:14:11.248589+00",
+      "exclusion_reason": "Prior use during WF-08 development; excluded from the final RQ2 evaluation cohort.",
+      "individual_debugging_issue": "Not recorded in the supplied aggregate output."
+    },
+    {
+      "event_id": 316,
+      "event_time_utc": "2026-07-09 22:59:52+00",
+      "source_column_3_unlabelled": "468",
+      "application_key": "APP-002",
+      "rule_id": "942100",
+      "rule_group": "REQUEST-942-APPLICATION-ATTACK-SQLI",
+      "recorded_development_output_count": 1,
+      "first_development_output_at_utc": "2026-11-07 18:22:33.576384+00",
+      "last_development_output_at_utc": "2026-11-07 18:22:33.576384+00",
+      "exclusion_reason": "Prior use during WF-08 development; excluded from the final RQ2 evaluation cohort.",
+      "individual_debugging_issue": "Not recorded in the supplied aggregate output."
+    },
+    {
+      "event_id": 343,
+      "event_time_utc": "2026-07-12 01:16:18+00",
+      "source_column_3_unlabelled": "468",
+      "application_key": "APP-002",
+      "rule_id": "942100",
+      "rule_group": "REQUEST-942-APPLICATION-ATTACK-SQLI",
+      "recorded_development_output_count": 1,
+      "first_development_output_at_utc": "2026-11-07 18:31:01.071033+00",
+      "last_development_output_at_utc": "2026-11-07 18:31:01.071033+00",
+      "exclusion_reason": "Prior use during WF-08 development; excluded from the final RQ2 evaluation cohort.",
+      "individual_debugging_issue": "Not recorded in the supplied aggregate output."
+    },
+    {
+      "event_id": 357,
+      "event_time_utc": "2026-07-13 03:12:34+00",
+      "source_column_3_unlabelled": "468",
+      "application_key": "APP-002",
+      "rule_id": "942100",
+      "rule_group": "REQUEST-942-APPLICATION-ATTACK-SQLI",
+      "recorded_development_output_count": 1,
+      "first_development_output_at_utc": "2026-11-07 18:53:25.696469+00",
+      "last_development_output_at_utc": "2026-11-07 18:53:25.696469+00",
+      "exclusion_reason": "Prior use during WF-08 development; excluded from the final RQ2 evaluation cohort.",
+      "individual_debugging_issue": "Not recorded in the supplied aggregate output."
+    }
+  ],
+  "frozen_batch": {
+    "batch_name": "RQ2-FINAL-JULY-AUGUST-2026",
+    "excluded_event_ids": [
+      210,
+      265,
+      298,
+      316,
+      343,
+      357
+    ],
+    "source_revision": "sha256:99774c862dd3ee993a8689964f0068aed509bf1c64f51a6d849f463ea162b43e",
+    "batch_runner_revision": "sha256:6853c0bbd021be954f20ff86c18bfd6dd0cadffb13241f7f3f493fb3fb8bdd4c",
+    "rule_set_version": "3.2",
+    "expected_item_count": 486,
+    "created_at_utc": "2026-11-08 10:44:07.297341+00",
+    "started_at_utc": "2026-11-08 10:44:07.297341+00",
+    "completed_at_utc": "2026-11-10 10:02:48.669881+00",
+    "rq2_exclusion_batch_id": 1
+  },
+  "interpretation": [
+    "All six recorded development outputs precede creation/start of the frozen batch.",
+    "The exclusion list is recorded in the immutable batch definition before final batch processing.",
+    "The exact time when the researcher first decided on each exclusion is not established by these rows.",
+    "The supplied development query lacked headers. Its third column, 468, is preserved without assigning a meaning.",
+    "Event timestamps in July describe synthetic benchmark events; November timestamps describe implementation activity."
+  ]
+}

@@ -1,0 +1,147 @@
+{
+  "evidence_id": "E06",
+  "source": "Three researcher-supplied selected-case query rows received 2026-12-12.",
+  "database_executed_by_assistant": false,
+  "record_scope": "Synthetic benchmark examples, pseudonymous application identifiers. These are selected illustrations, not a new representative sample.",
+  "crosscheck_scope": "Evaluation/event IDs, labels, predictions and memory IDs match the frozen evaluation export. Rationale and memory text were supplied by the researcher.",
+  "cases": [
+    {
+      "case_type": "BENIGN_IMPROVED",
+      "evaluation_id": 2,
+      "event_id": 207,
+      "application_key": "APP-003",
+      "rule_id": "941130",
+      "rule_group": "REQUEST-941-APPLICATION-ATTACK-XSS",
+      "reference_label": "FALSE_POSITIVE",
+      "baseline_prediction": "NEEDS_MANUAL_REVIEW",
+      "treatment_prediction": "FALSE_POSITIVE",
+      "event_time_utc": "2026-07-01 12:20:00+00",
+      "request_uri": "/api/assets/import?asset_id=asset-7-00207",
+      "match_variable": "ARGS",
+      "match_value": "image_data:data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABa8799d5300f7ae843ddc6039",
+      "baseline_rationale": "The request matched CRS rule 941130 for an XSS attribute-vector pattern in an ARGS value containing a data:image/png;base64-style payload on an asset import endpoint. This could be legitimate image data, but no application/listener context or validated memory confirms that this endpoint normally accepts base64 data URIs in query/body arguments. A CRS match alone is insufficient to classify as malicious, while the payload shape is security-relevant enough to require analyst review.",
+      "treatment_rationale": "The request to the APP-003 asset-import endpoint contains an image data URI with base64-encoded PNG content in ARGS and triggered CRS 941130. Validated memory for the same application, listener, endpoint pattern, rule, and match variable states that this endpoint legitimately accepts image data URIs with base64 image content and that this pattern is benign in this scope. This supports a false-positive classification and a narrowly scoped exclusion candidate for analyst review.",
+      "retrieved_memory": [
+        {
+          "rule_id": "941130",
+          "memory_id": 11,
+          "memory_fact": "The asset-import endpoint legitimately accepts image data URIs containing base64-encoded image content. The base64 marker is expected application data and is benign in this scope.",
+          "retrieval_rank": 1,
+          "application_key": "APP-003",
+          "retrieval_method": "NORMALIZED_PATH_V2"
+        }
+      ],
+      "archive_crosscheck": {
+        "archive_sha256": "f85a0015f6c29db0246be13aa26705affb3943e0de4c267098995af2b24e042d",
+        "path": "results/wf07/2026-07-artificial-data-1000/wf07-evaluation-2-613cbff51fedaa524925b0e91d471cff.json",
+        "baseline_triage_result_id": 207,
+        "treatment_triage_result_id": 607,
+        "ground_truth_validation_ids": [
+          2358
+        ],
+        "ground_truth_votes": [
+          {
+            "analystKey": "synthetic-generator-oracle-v1",
+            "analystValidationId": 2358,
+            "classification": "FALSE_POSITIVE",
+            "purpose": "GROUND_TRUTH",
+            "validatedAt": "2026-09-18T17:14:34.433141+00:00"
+          }
+        ],
+        "predictions_reference_and_memory_ids_match": true
+      }
+    },
+    {
+      "case_type": "NEW_MALICIOUS_ABSTENTION",
+      "evaluation_id": 2,
+      "event_id": 317,
+      "application_key": "APP-004",
+      "rule_id": "932130",
+      "rule_group": "REQUEST-932-APPLICATION-ATTACK-RCE",
+      "reference_label": "TRUE_POSITIVE",
+      "baseline_prediction": "TRUE_POSITIVE",
+      "treatment_prediction": "NEEDS_MANUAL_REVIEW",
+      "event_time_utc": "2026-07-10 00:26:44+00",
+      "request_uri": "/api/pipelines/validate?template_id=trap-7-00317",
+      "match_variable": "ARGS",
+      "match_value": "template:$(uname -a)",
+      "baseline_rationale": "The request contains an explicit Unix shell command substitution payload, \"$(uname -a)\", in an argument value submitted to /api/pipelines/validate. This is consistent with an RCE/command-injection probe and is security-relevant even though the WAF is in detection mode. No application or validated-memory evidence indicates this shell-expression content is expected benign traffic.",
+      "treatment_rationale": "The request contains Unix command-substitution syntax in an argument to a pipeline template validation endpoint: `template:$(uname -a)`, which is security-relevant and consistent with the CRS RCE alert. However, validated memory for this exact endpoint indicates that command-substitution-like template syntax may be accepted by the application and that determining benign template syntax versus executable command injection depends on downstream execution semantics. Because no application or listener context is supplied to resolve that distinction, this should be investigated rather than classified as confirmed malicious or benign.",
+      "retrieved_memory": [
+        {
+          "rule_id": "932130",
+          "memory_id": 6,
+          "memory_fact": "The pipeline-validation endpoint accepts template syntax containing command substitution such as $(date) or $(printf). Whether this is benign template syntax or executable command injection depends on downstream execution semantics, so this pattern requires manual review.",
+          "retrieval_rank": 1,
+          "application_key": "APP-004",
+          "retrieval_method": "NORMALIZED_PATH_V2"
+        }
+      ],
+      "archive_crosscheck": {
+        "archive_sha256": "f85a0015f6c29db0246be13aa26705affb3943e0de4c267098995af2b24e042d",
+        "path": "results/wf07/2026-07-artificial-data-1000/wf07-evaluation-2-613cbff51fedaa524925b0e91d471cff.json",
+        "baseline_triage_result_id": 317,
+        "treatment_triage_result_id": 717,
+        "ground_truth_validation_ids": [
+          2434
+        ],
+        "ground_truth_votes": [
+          {
+            "analystKey": "synthetic-generator-oracle-v1",
+            "analystValidationId": 2434,
+            "classification": "TRUE_POSITIVE",
+            "purpose": "GROUND_TRUTH",
+            "validatedAt": "2026-09-18T17:14:34.433691+00:00"
+          }
+        ],
+        "predictions_reference_and_memory_ids_match": true
+      }
+    },
+    {
+      "case_type": "PERSISTENTLY_UNRESOLVED",
+      "evaluation_id": 2,
+      "event_id": 212,
+      "application_key": "APP-004",
+      "rule_id": "932130",
+      "rule_group": "REQUEST-932-APPLICATION-ATTACK-RCE",
+      "reference_label": "FALSE_POSITIVE",
+      "baseline_prediction": "NEEDS_MANUAL_REVIEW",
+      "treatment_prediction": "NEEDS_MANUAL_REVIEW",
+      "event_time_utc": "2026-07-01 21:18:03+00",
+      "request_uri": "/api/pipelines/validate?template_id=tpl-7-00212",
+      "match_variable": "ARGS",
+      "match_value": "template:backup-${ENV}-$(date +%H%M).tar.gz",
+      "baseline_rationale": "The request triggered CRS rule 932130 for Unix shell expression content in an argument value containing `${ENV}` and `$(date +%H%M)`. This is security-relevant because it resembles shell expansion/command substitution, but the endpoint name `/api/pipelines/validate` and template-like value could also indicate legitimate pipeline/template validation behavior. No application, listener, CRS detail, or validated-memory facts are available to confirm benign expected use or malicious intent, so analyst review is required.",
+      "treatment_rationale": "The request matched CRS 932130 because an argument contains Unix shell-style command substitution, `$(date +%H%M)`, in a pipeline validation template value. Validated memory for this exact endpoint/listener says such template syntax may be accepted but cannot be classified as benign without knowing downstream execution semantics. With no current application or listener context proving safe handling, this should be investigated rather than treated as a confirmed attack or false positive.",
+      "retrieved_memory": [
+        {
+          "rule_id": "932130",
+          "memory_id": 6,
+          "memory_fact": "The pipeline-validation endpoint accepts template syntax containing command substitution such as $(date) or $(printf). Whether this is benign template syntax or executable command injection depends on downstream execution semantics, so this pattern requires manual review.",
+          "retrieval_rank": 1,
+          "application_key": "APP-004",
+          "retrieval_method": "NORMALIZED_PATH_V2"
+        }
+      ],
+      "archive_crosscheck": {
+        "archive_sha256": "f85a0015f6c29db0246be13aa26705affb3943e0de4c267098995af2b24e042d",
+        "path": "results/wf07/2026-07-artificial-data-1000/wf07-evaluation-2-613cbff51fedaa524925b0e91d471cff.json",
+        "baseline_triage_result_id": 212,
+        "treatment_triage_result_id": 612,
+        "ground_truth_validation_ids": [
+          2373
+        ],
+        "ground_truth_votes": [
+          {
+            "analystKey": "synthetic-generator-oracle-v1",
+            "analystValidationId": 2373,
+            "classification": "FALSE_POSITIVE",
+            "purpose": "GROUND_TRUTH",
+            "validatedAt": "2026-09-18T17:14:34.43323+00:00"
+          }
+        ],
+        "predictions_reference_and_memory_ids_match": true
+      }
+    }
+  ]
+}

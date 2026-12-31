@@ -1,0 +1,122 @@
+Pager usage is off.
+============================================================
+SYNTHETIC WAF BENCHMARK -- READ-ONLY PROVENANCE AUDIT V1
+============================================================
+Cohort assumptions: June adaptation=run 1, July baseline=2,
+July treatment=3, August baseline=4, August treatment=5.
+Report aggregate numbers only. No raw requests or credentials.
+BEGIN
+
+[01] Experiment run configuration and cohort counts
+ run_id |            run_name             |  status   | memory_enabled | model_provider | model_name | model_version | prompt_version | cohort_events | distinct_content_hashes |    first_event_utc     |     last_event_utc     
+--------+---------------------------------+-----------+----------------+----------------+------------+---------------+----------------+---------------+-------------------------+------------------------+------------------------
+      1 | EXP-JUNE-MEMORY-SOURCE-200-V1   | COMPLETED | f              | OpenAI         | gpt-5.5    |               | waf-triage-v1  |           200 |                     200 | 2026-06-01 01:51:16+00 | 2026-06-30 22:10:53+00
+      2 | EXP-JULY-BASELINE-400-V1        | COMPLETED | f              | OpenAI         | gpt-5.5    |               | waf-triage-v1  |           400 |                     400 | 2026-07-01 00:43:24+00 | 2026-07-31 23:11:48+00
+      3 | EXP-JULY-FROZEN-MEMORY-400-V1   | COMPLETED | t              | OpenAI         | gpt-5.5    |               | waf-triage-v1  |           400 |                     400 | 2026-07-01 00:43:24+00 | 2026-07-31 23:11:48+00
+      4 | EXP-AUGUST-BASELINE-400-V1      | COMPLETED | f              | OpenAI         | gpt-5.5    |               | waf-triage-v1  |           400 |                     400 | 2026-08-01 00:42:22+00 | 2026-08-31 23:08:36+00
+      5 | EXP-AUGUST-FROZEN-MEMORY-400-V1 | COMPLETED | t              | OpenAI         | gpt-5.5    |               | waf-triage-v1  |           400 |                     400 | 2026-08-01 00:42:22+00 | 2026-08-31 23:08:36+00
+(5 rows)
+
+
+[02] Distinct original benchmark records (runs 1, 2, 4 only)
+ cohort_memberships | unique_event_ids | unique_nonnull_content_hashes | blank_content_hashes | missing_timestamps | malformed_rule_ids | empty_request_uris | empty_match_variables | empty_match_values | distinct_rules | distinct_applications | distinct_listeners 
+--------------------+------------------+-------------------------------+----------------------+--------------------+--------------------+--------------------+-----------------------+--------------------+----------------+-----------------------+--------------------
+               1000 |             1000 |                          1000 |                    0 |                  0 |                  0 |                  0 |                     0 |                  0 |             13 |                     4 |                  4
+(1 row)
+
+
+[03] Time split and original event labels per month
+ source_run | month_utc  | events | rules | applications | action_blocked | action_matched 
+------------+------------+--------+-------+--------------+----------------+----------------
+          1 | 2026-06-01 |    200 |    10 |            4 |              0 |            200
+          2 | 2026-07-01 |    400 |    12 |            4 |              0 |            400
+          4 | 2026-08-01 |    400 |    13 |            4 |              0 |            400
+(3 rows)
+
+
+[04] Ground-truth/feedback provenance, with analyst keys masked
+ source_run | validation_purpose |             source_category             |   classification    | validation_rows | distinct_events | reusable_feedback_rows 
+------------+--------------------+-----------------------------------------+---------------------+-----------------+-----------------+------------------------
+          1 | FEEDBACK           | OTHER_ANALYST_KEY_NOT_VERIFIED_AS_HUMAN | FALSE_POSITIVE      |             111 |             105 |                     10
+          1 | FEEDBACK           | OTHER_ANALYST_KEY_NOT_VERIFIED_AS_HUMAN | NEEDS_MANUAL_REVIEW |              15 |              15 |                      1
+          1 | FEEDBACK           | OTHER_ANALYST_KEY_NOT_VERIFIED_AS_HUMAN | TRUE_POSITIVE       |              82 |              82 |                      8
+          2 | GROUND_TRUTH       | SYNTHETIC_GENERATOR_ORACLE              | FALSE_POSITIVE      |             246 |             246 |                      0
+          2 | GROUND_TRUTH       | SYNTHETIC_GENERATOR_ORACLE              | TRUE_POSITIVE       |             154 |             154 |                      0
+          4 | GROUND_TRUTH       | SYNTHETIC_GENERATOR_ORACLE              | FALSE_POSITIVE      |             246 |             246 |                      0
+          4 | GROUND_TRUTH       | SYNTHETIC_GENERATOR_ORACLE              | TRUE_POSITIVE       |             154 |             154 |                      0
+(7 rows)
+
+
+[05] Held-out reference-label provenance (not human-verified by this query)
+ heldout_event_count | with_generator_oracle_ground_truth | with_nonoracle_ground_truth | with_adjudication | without_any_ground_truth 
+---------------------+------------------------------------+-----------------------------+-------------------+--------------------------
+                 800 |                                800 |                           0 |                 0 |                        0
+(1 row)
+
+
+[06] Exact duplicates and repeated signatures ACROSS the three original cohorts
+ duplicate_hash_groups | extra_duplicate_hash_rows | cross_cohort_exact_hash_groups | repeated_rule_app_path_variable_groups | cross_cohort_repeated_scenario_groups 
+-----------------------+---------------------------+--------------------------------+----------------------------------------+---------------------------------------
+                     0 |                         0 |                              0 |                                     28 |                                    26
+(1 row)
+
+
+[07] Rules and scenario distribution (no request payloads printed)
+ source_run | rule_id | events | applications | blocked_actions | matched_actions 
+------------+---------+--------+--------------+-----------------+-----------------
+          1 | 930120  |     25 |            1 |               0 |              25
+          1 | 932130  |     25 |            1 |               0 |              25
+          1 | 941110  |     25 |            2 |               0 |              25
+          1 | 941120  |     25 |            1 |               0 |              25
+          1 | 942130  |     25 |            2 |               0 |              25
+          1 | 942260  |     25 |            2 |               0 |              25
+          1 | 941130  |     15 |            1 |               0 |              15
+          1 | 942100  |     15 |            1 |               0 |              15
+          1 | 930110  |     10 |            1 |               0 |              10
+          1 | 932100  |     10 |            1 |               0 |              10
+          2 | 942260  |     63 |            2 |               0 |              63
+          2 | 930110  |     42 |            2 |               0 |              42
+          2 | 930120  |     39 |            1 |               0 |              39
+          2 | 932130  |     39 |            1 |               0 |              39
+          2 | 941110  |     39 |            2 |               0 |              39
+          2 | 941120  |     39 |            1 |               0 |              39
+          2 | 942130  |     39 |            2 |               0 |              39
+          2 | 931100  |     24 |            1 |               0 |              24
+          2 | 941130  |     21 |            1 |               0 |              21
+          2 | 942100  |     21 |            1 |               0 |              21
+          2 | 932100  |     18 |            1 |               0 |              18
+          2 | 930130  |     16 |            1 |               0 |              16
+          4 | 942260  |     58 |            2 |               0 |              58
+          4 | 930110  |     40 |            2 |               0 |              40
+          4 | 931100  |     40 |            2 |               0 |              40
+          4 | 930120  |     34 |            1 |               0 |              34
+          4 | 932130  |     34 |            1 |               0 |              34
+          4 | 941110  |     34 |            2 |               0 |              34
+          4 | 941120  |     34 |            1 |               0 |              34
+          4 | 942130  |     34 |            2 |               0 |              34
+          4 | 920440  |     24 |            1 |               0 |              24
+          4 | 941130  |     18 |            1 |               0 |              18
+          4 | 942100  |     18 |            1 |               0 |              18
+          4 | 930130  |     16 |            1 |               0 |              16
+          4 | 932100  |     16 |            1 |               0 |              16
+(35 rows)
+
+
+[08] Frozen memory SOURCE provenance for memory actually retrieved during held-out evaluations
+ distinct_retrieved_memories | not_currently_validated | not_sourced_from_feedback | not_marked_reusable | source_outside_june_cohort | missing_or_late_source_event_time | source_from_generator_oracle | earliest_source_event_utc | latest_source_event_utc 
+-----------------------------+-------------------------+---------------------------+---------------------+----------------------------+-----------------------------------+------------------------------+---------------------------+-------------------------
+                          18 |                       0 |                         0 |                   0 |                          0 |                                 0 |                            0 | 2026-06-01 01:51:16+00    | 2026-06-13 19:56:35+00
+(1 row)
+
+
+[09] First-attempt pairing and memory usage per evaluation run
+ experiment_run_id | memory_enabled | cohort_events | attempt1_results | missing_attempt1_results | events_with_retrieved_memory 
+-------------------+----------------+---------------+------------------+--------------------------+------------------------------
+                 2 | f              |           400 |              400 |                        0 |                            0
+                 3 | t              |           400 |              400 |                        0 |                          300
+                 4 | f              |           400 |              400 |                        0 |                            0
+                 5 | t              |           400 |              400 |                        0 |                          260
+(4 rows)
+
+COMMIT
+READ-ONLY AUDIT COMPLETE. No database rows were changed.

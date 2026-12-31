@@ -1,0 +1,28 @@
+// Minimal, anonymization-ready Azure Application Gateway WAF export for WF-01.
+// Run the customer-approved anonymization process before importing the result into n8n.
+// Constant tenant/subscription/resource metadata is deliberately excluded.
+
+AzureDiagnostics
+| where Category == "ApplicationGatewayFirewallLog"
+| where ruleSetType_s == "OWASP CRS"
+| where ruleSetVersion_s == "3.2"
+| where ruleId_s startswith "9"
+| project
+    TimeGenerated,
+    timeStamp_t,
+    requestUri_s,
+    Message,
+    details_message_s,
+    details_line_s,
+    clientIp_s,
+    ruleSetType_s,
+    ruleSetVersion_s,
+    ruleId_s,
+    ruleGroup_s,
+    action_s,
+    details_data_s,
+    hostname_s,
+    policyId_s,
+    policyScopeName_s,
+    transactionId_g
+| order by TimeGenerated asc

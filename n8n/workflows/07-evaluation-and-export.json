@@ -1,0 +1,409 @@
+{
+  "name": "07 - WAF Triage - Evaluation and Export",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "WAF Triage - Paired Evaluation",
+        "formDescription": "Compare a completed memory-disabled baseline with a completed memory-enabled treatment over the exact same frozen WF-06 cohort. Ground truth is resolved independently from GROUND_TRUTH/ADJUDICATION validations.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Evaluation name",
+              "fieldName": "evaluationName",
+              "fieldType": "text",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Baseline experiment run ID (memory disabled)",
+              "fieldName": "baselineExperimentRunId",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Treatment experiment run ID (memory enabled)",
+              "fieldName": "treatmentExperimentRunId",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Evaluation protocol",
+              "fieldName": "protocol",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "TEMPORAL_HOLDOUT_FROZEN_MEMORY"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Minimum independent ground-truth votes when no adjudication exists",
+              "fieldName": "minimumGroundTruthVotes",
+              "fieldType": "number",
+              "defaultValue": 1,
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Cluster-bootstrap iterations (0-5000)",
+              "fieldName": "bootstrapIterations",
+              "fieldType": "number",
+              "defaultValue": 1000,
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Bootstrap seed",
+              "fieldName": "bootstrapSeed",
+              "fieldType": "number",
+              "defaultValue": 20260902,
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Minimum group size for stratified interpretation",
+              "fieldName": "minimumGroupSize",
+              "fieldType": "number",
+              "defaultValue": 20,
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Input-token cost per million (optional)",
+              "fieldName": "inputCostPerMillion",
+              "fieldType": "number",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Output-token cost per million (optional)",
+              "fieldName": "outputCostPerMillion",
+              "fieldType": "number",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Cost currency",
+              "fieldName": "costCurrency",
+              "fieldType": "text",
+              "defaultValue": "USD",
+              "requiredField": false
+            },
+            {
+              "fieldLabel": "Source/workflow revision (optional)",
+              "fieldName": "sourceRevision",
+              "fieldType": "text",
+              "requiredField": false
+            }
+          ]
+        },
+        "options": {
+          "path": "waf-triage-paired-evaluation"
+        }
+      },
+      "id": "07000000-0000-4000-8000-000000000001",
+      "name": "Evaluation Form",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        -1200,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "evaluationName",
+              "type": "string"
+            },
+            {
+              "name": "baselineExperimentRunId",
+              "type": "number"
+            },
+            {
+              "name": "treatmentExperimentRunId",
+              "type": "number"
+            },
+            {
+              "name": "protocol",
+              "type": "string"
+            },
+            {
+              "name": "minimumGroundTruthVotes",
+              "type": "number"
+            },
+            {
+              "name": "bootstrapIterations",
+              "type": "number"
+            },
+            {
+              "name": "bootstrapSeed",
+              "type": "number"
+            },
+            {
+              "name": "minimumGroupSize",
+              "type": "number"
+            },
+            {
+              "name": "inputCostPerMillion",
+              "type": "number"
+            },
+            {
+              "name": "outputCostPerMillion",
+              "type": "number"
+            },
+            {
+              "name": "costCurrency",
+              "type": "string"
+            },
+            {
+              "name": "sourceRevision",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "07000000-0000-4000-8000-000000000002",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1200,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const input = $input.first().json;\n// Stamped by the constrained deployment helper; never supplied by a form user.\nconst artifactRevision = '__WF07_ARTIFACT_REVISION__';\n\nfunction positiveInteger(value, label, { minimum = 1, maximum = Number.MAX_SAFE_INTEGER, defaultValue = null } = {}) {\n  const candidate = value === null || value === undefined || (typeof value === 'string' && value.trim() === '')\n    ? defaultValue\n    : value;\n  if (!['number', 'string'].includes(typeof candidate)\n      || (typeof candidate === 'string' && !/^[0-9]+$/.test(candidate.trim()))) {\n    throw new Error(`WF-07 input validation failed: ${label} must be a decimal integer.`);\n  }\n  const number = Number(candidate);\n  if (!Number.isSafeInteger(number) || number < minimum || number > maximum) {\n    throw new Error(`WF-07 input validation failed: ${label} must be an integer from ${minimum} to ${maximum}.`);\n  }\n  return number;\n}\n\nfunction optionalNonNegativeNumber(value, label) {\n  if (value === null || value === undefined || (typeof value === 'string' && value.trim() === '')) return null;\n  if (!['number', 'string'].includes(typeof value)\n      || (typeof value === 'string' && !/^(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)$/.test(value.trim()))) {\n    throw new Error(`WF-07 input validation failed: ${label} must be a decimal number.`);\n  }\n  const number = Number(value);\n  if (!Number.isFinite(number) || number < 0) {\n    throw new Error(`WF-07 input validation failed: ${label} must be a non-negative number.`);\n  }\n  return number;\n}\n\nfunction boundedText(value, label, { defaultValue = '', maximumLength = 200 } = {}) {\n  if (value !== null && value !== undefined && typeof value !== 'string') {\n    throw new Error(`WF-07 input validation failed: ${label} must be text.`);\n  }\n  const text = String(value ?? defaultValue).trim();\n  if (text.length > maximumLength) {\n    throw new Error(`WF-07 input validation failed: ${label} exceeds ${maximumLength} characters.`);\n  }\n  return text;\n}\n\nconst baselineExperimentRunId = positiveInteger(\n  input.baselineExperimentRunId ?? input.baseline_experiment_run_id,\n  'baselineExperimentRunId',\n);\nconst treatmentExperimentRunId = positiveInteger(\n  input.treatmentExperimentRunId ?? input.treatment_experiment_run_id,\n  'treatmentExperimentRunId',\n);\nif (baselineExperimentRunId === treatmentExperimentRunId) {\n  throw new Error('WF-07 input validation failed: baseline and treatment run IDs must differ.');\n}\n\nconst protocol = boundedText(\n  input.protocol ?? 'TEMPORAL_HOLDOUT_FROZEN_MEMORY',\n  'protocol',\n  { maximumLength: 80 },\n);\nconst supportedProtocols = [\n  'TEMPORAL_HOLDOUT_FROZEN_MEMORY',\n];\nif (!supportedProtocols.includes(protocol)) {\n  throw new Error(`WF-07 input validation failed: unsupported protocol ${protocol}.`);\n}\n\nconst evaluationName = boundedText(\n  input.evaluationName ?? input.evaluation_name,\n  'evaluationName',\n  { defaultValue: `wf07-${baselineExperimentRunId}-vs-${treatmentExperimentRunId}`, maximumLength: 200 },\n) || `wf07-${baselineExperimentRunId}-vs-${treatmentExperimentRunId}`;\n\nconst minimumGroundTruthVotes = positiveInteger(\n  input.minimumGroundTruthVotes ?? input.minimum_ground_truth_votes ?? 1,\n  'minimumGroundTruthVotes',\n  { maximum: 10, defaultValue: 1 },\n);\nconst bootstrapIterations = positiveInteger(\n  input.bootstrapIterations ?? input.bootstrap_iterations ?? 1000,\n  'bootstrapIterations',\n  { minimum: 0, maximum: 5000, defaultValue: 1000 },\n);\nconst bootstrapSeed = positiveInteger(\n  input.bootstrapSeed ?? input.bootstrap_seed ?? 20260902,\n  'bootstrapSeed',\n  { maximum: 2147483647, defaultValue: 20260902 },\n);\nconst minimumGroupSize = positiveInteger(\n  input.minimumGroupSize ?? input.minimum_group_size ?? 20,\n  'minimumGroupSize',\n  { maximum: 10000, defaultValue: 20 },\n);\nconst inputCostPerMillion = optionalNonNegativeNumber(\n  input.inputCostPerMillion ?? input.input_cost_per_million,\n  'inputCostPerMillion',\n);\nconst outputCostPerMillion = optionalNonNegativeNumber(\n  input.outputCostPerMillion ?? input.output_cost_per_million,\n  'outputCostPerMillion',\n);\nif ((inputCostPerMillion === null) !== (outputCostPerMillion === null)) {\n  throw new Error('WF-07 input validation failed: provide both token prices or neither.');\n}\nconst costCurrency = boundedText(\n  input.costCurrency ?? input.cost_currency ?? 'USD',\n  'costCurrency',\n  { maximumLength: 10 },\n).toUpperCase();\nconst sourceRevision = boundedText(\n  input.sourceRevision ?? input.source_revision,\n  'sourceRevision',\n  { defaultValue: artifactRevision, maximumLength: 200 },\n) || artifactRevision;\n\nreturn [{\n  json: {\n    evaluationName,\n    baselineExperimentRunId,\n    treatmentExperimentRunId,\n    protocol,\n    minimumGroundTruthVotes,\n    bootstrapIterations,\n    bootstrapSeed,\n    minimumGroupSize,\n    inputCostPerMillion,\n    outputCostPerMillion,\n    costCurrency,\n    sourceRevision,\n    artifactRevision,\n  },\n}];"
+      },
+      "id": "07000000-0000-4000-8000-000000000003",
+      "name": "Normalize Evaluation Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT public.build_paired_evaluation_dataset_v3($1, $2, $3, $4) AS evaluation_dataset;",
+        "options": {
+          "queryReplacement": "={{ [ $json.baselineExperimentRunId, $json.treatmentExperimentRunId, $json.minimumGroundTruthVotes, $json.protocol ] }}"
+        }
+      },
+      "id": "07000000-0000-4000-8000-000000000004",
+      "name": "Load Paired Evaluation Dataset",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -720,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__POSTGRES_CREDENTIAL_ID__",
+          "name": "Postgres - WAF Triage"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const rawDataset = $input.first().json.evaluation_dataset;\nconst request = $('Normalize Evaluation Request').first().json;\n\nfunction parseJsonObject(value, label) {\n  let parsed = value;\n  if (typeof parsed === 'string') {\n    try {\n      parsed = JSON.parse(parsed);\n    } catch (error) {\n      throw new Error(`WF-07 ${label} is invalid JSON: ${error.message}`);\n    }\n  }\n  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {\n    throw new Error(`WF-07 ${label} must be an object.`);\n  }\n  return parsed;\n}\n\nfunction finiteNumber(value, fallback = null) {\n  if (value === null || value === undefined || value === '') return fallback;\n  const number = Number(value);\n  return Number.isFinite(number) ? number : fallback;\n}\n\nfunction integer(value, fallback = 0) {\n  const number = finiteNumber(value, fallback);\n  return Number.isSafeInteger(number) ? number : fallback;\n}\n\nfunction ratio(numerator, denominator) {\n  return denominator > 0 ? numerator / denominator : null;\n}\n\nfunction round(value, digits = 6) {\n  return value === null || value === undefined || !Number.isFinite(value)\n    ? null\n    : Number(value.toFixed(digits));\n}\n\nfunction median(values) {\n  const numbers = values.filter(Number.isFinite).sort((a, b) => a - b);\n  if (numbers.length === 0) return null;\n  const middle = Math.floor(numbers.length / 2);\n  return numbers.length % 2 === 1\n    ? numbers[middle]\n    : (numbers[middle - 1] + numbers[middle]) / 2;\n}\n\nfunction calculateMetrics(rows, predictionField) {\n  const confusion = {\n    actualTruePositive: {\n      predictedTruePositive: 0,\n      predictedFalsePositive: 0,\n      predictedNeedsManualReview: 0,\n    },\n    actualFalsePositive: {\n      predictedTruePositive: 0,\n      predictedFalsePositive: 0,\n      predictedNeedsManualReview: 0,\n    },\n  };\n\n  let exactCorrect = 0;\n  for (const row of rows) {\n    const truth = row.groundTruthLabel;\n    const prediction = row[predictionField];\n    if (truth === prediction) exactCorrect += 1;\n\n    const truthBucket = truth === 'TRUE_POSITIVE'\n      ? confusion.actualTruePositive\n      : confusion.actualFalsePositive;\n    if (prediction === 'TRUE_POSITIVE') truthBucket.predictedTruePositive += 1;\n    else if (prediction === 'FALSE_POSITIVE') truthBucket.predictedFalsePositive += 1;\n    else truthBucket.predictedNeedsManualReview += 1;\n  }\n\n  const tp = confusion.actualTruePositive.predictedTruePositive;\n  const fn = confusion.actualTruePositive.predictedFalsePositive;\n  const maliciousReview = confusion.actualTruePositive.predictedNeedsManualReview;\n  const fp = confusion.actualFalsePositive.predictedTruePositive;\n  const tn = confusion.actualFalsePositive.predictedFalsePositive;\n  const benignReview = confusion.actualFalsePositive.predictedNeedsManualReview;\n  const actualMalicious = tp + fn + maliciousReview;\n  const actualBenign = fp + tn + benignReview;\n  const reviewCount = maliciousReview + benignReview;\n  const automaticCount = rows.length - reviewCount;\n\n  const maliciousPrecision = ratio(tp, tp + fp);\n  const maliciousRecall = ratio(tp, actualMalicious);\n  // Count-based F1 remains defined when a supported class is never predicted.\n  // Abstentions are false negatives for the actual class, not for both classes.\n  const maliciousF1 = ratio(2 * tp, 2 * tp + fp + fn + maliciousReview);\n\n  const benignPrecision = ratio(tn, tn + fn);\n  const benignRecall = ratio(tn, actualBenign);\n  const benignF1 = ratio(2 * tn, 2 * tn + fn + fp + benignReview);\n\n  const f1Values = [maliciousF1, benignF1].filter((value) => value !== null);\n  const macroF1 = f1Values.length === 2 ? (f1Values[0] + f1Values[1]) / 2 : null;\n\n  return {\n    eventCount: rows.length,\n    actualMaliciousCount: actualMalicious,\n    actualBenignCount: actualBenign,\n    strictCorrectCount: exactCorrect,\n    strictIncorrectOrAbstainedCount: rows.length - exactCorrect,\n    manualReviewCount: reviewCount,\n    automaticDecisionCount: automaticCount,\n    confusionMatrix: confusion,\n    strictAccuracy: round(ratio(exactCorrect, rows.length)),\n    automaticCoverage: round(ratio(automaticCount, rows.length)),\n    automaticDecisionAccuracy: round(ratio(tp + tn, automaticCount)),\n    manualReviewRate: round(ratio(reviewCount, rows.length)),\n    correctionsPer100Events: rows.length === 0 ? null : round((rows.length - exactCorrect) / rows.length * 100),\n    maliciousPrecision: round(maliciousPrecision),\n    maliciousRecallStrict: round(maliciousRecall),\n    maliciousF1Strict: round(maliciousF1),\n    maliciousUnsafeFalseNegativeRate: round(ratio(fn, actualMalicious)),\n    maliciousSafeHandlingRecall: round(ratio(tp + maliciousReview, actualMalicious)),\n    benignPrecision: round(benignPrecision),\n    benignRecallStrict: round(benignRecall),\n    benignF1Strict: round(benignF1),\n    benignFalsePositiveRate: round(ratio(fp, actualBenign)),\n    strictMacroF1: round(macroF1),\n  };\n}\n\nfunction metricDifference(treatment, baseline) {\n  const fields = [\n    'strictAccuracy',\n    'automaticCoverage',\n    'automaticDecisionAccuracy',\n    'manualReviewRate',\n    'correctionsPer100Events',\n    'maliciousPrecision',\n    'maliciousRecallStrict',\n    'maliciousF1Strict',\n    'maliciousUnsafeFalseNegativeRate',\n    'maliciousSafeHandlingRecall',\n    'benignPrecision',\n    'benignRecallStrict',\n    'benignF1Strict',\n    'benignFalsePositiveRate',\n    'strictMacroF1',\n  ];\n  const difference = {};\n  for (const field of fields) {\n    const baselineValue = baseline[field];\n    const treatmentValue = treatment[field];\n    difference[field] = baselineValue === null || treatmentValue === null\n      ? null\n      : round(treatmentValue - baselineValue);\n  }\n  return difference;\n}\n\nfunction logFactorials(n) {\n  const values = new Array(n + 1).fill(0);\n  for (let index = 2; index <= n; index += 1) values[index] = values[index - 1] + Math.log(index);\n  return values;\n}\n\nfunction exactMcNemarPValue(baselineOnlyCorrect, treatmentOnlyCorrect) {\n  const discordant = baselineOnlyCorrect + treatmentOnlyCorrect;\n  if (discordant === 0) return 1;\n  const tail = Math.min(baselineOnlyCorrect, treatmentOnlyCorrect);\n  const logFactorial = logFactorials(discordant);\n  const logTerms = [];\n  for (let k = 0; k <= tail; k += 1) {\n    logTerms.push(\n      logFactorial[discordant]\n      - logFactorial[k]\n      - logFactorial[discordant - k]\n      - discordant * Math.log(2),\n    );\n  }\n  // k <= n/2: the final term is the maximum; avoid argument limits on large cohorts.\n  const maximum = logTerms[logTerms.length - 1];\n  const oneSided = Math.exp(maximum) * logTerms.reduce(\n    (sum, term) => sum + Math.exp(term - maximum),\n    0,\n  );\n  return Math.min(1, 2 * oneSided);\n}\n\nfunction pairedComparison(rows) {\n  let bothCorrect = 0;\n  let baselineOnlyCorrect = 0;\n  let treatmentOnlyCorrect = 0;\n  let bothIncorrectOrAbstained = 0;\n\n  for (const row of rows) {\n    const baselineCorrect = row.baselinePrediction === row.groundTruthLabel;\n    const treatmentCorrect = row.treatmentPrediction === row.groundTruthLabel;\n    if (baselineCorrect && treatmentCorrect) bothCorrect += 1;\n    else if (baselineCorrect) baselineOnlyCorrect += 1;\n    else if (treatmentCorrect) treatmentOnlyCorrect += 1;\n    else bothIncorrectOrAbstained += 1;\n  }\n\n  const discordant = baselineOnlyCorrect + treatmentOnlyCorrect;\n  return {\n    bothCorrect,\n    baselineOnlyCorrect,\n    treatmentOnlyCorrect,\n    bothIncorrectOrAbstained,\n    discordantPairCount: discordant,\n    netCorrectedEvents: treatmentOnlyCorrect - baselineOnlyCorrect,\n    treatmentWinRateAmongDiscordant: round(ratio(treatmentOnlyCorrect, discordant)),\n    mcnemarExactTwoSidedPValue: round(\n      exactMcNemarPValue(baselineOnlyCorrect, treatmentOnlyCorrect),\n      10,\n    ),\n  };\n}\n\nfunction mulberry32(seed) {\n  let state = seed >>> 0;\n  return function random() {\n    state += 0x6D2B79F5;\n    let value = state;\n    value = Math.imul(value ^ (value >>> 15), value | 1);\n    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);\n    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;\n  };\n}\n\nfunction percentile(sorted, probability) {\n  if (sorted.length === 0) return null;\n  const position = (sorted.length - 1) * probability;\n  const lower = Math.floor(position);\n  const upper = Math.ceil(position);\n  if (lower === upper) return sorted[lower];\n  const weight = position - lower;\n  return sorted[lower] * (1 - weight) + sorted[upper] * weight;\n}\n\nfunction clusteredBootstrap(rows, iterations, seed) {\n  if (iterations === 0) {\n    return {\n      iterations: 0,\n      clusterCount: new Set(rows.map((row) => row.clusterKey)).size,\n      confidenceLevel: null,\n      intervals: {},\n    };\n  }\n\n  const clusters = new Map();\n  for (const row of rows) {\n    const key = row.clusterKey;\n    if (!clusters.has(key)) clusters.set(key, []);\n    clusters.get(key).push(row);\n  }\n  const keys = [...clusters.keys()];\n  const random = mulberry32(seed);\n  const fields = [\n    'strictMacroF1',\n    'maliciousPrecision',\n    'maliciousRecallStrict',\n    'maliciousUnsafeFalseNegativeRate',\n    'benignFalsePositiveRate',\n    'manualReviewRate',\n    'strictAccuracy',\n  ];\n  const samples = Object.fromEntries(fields.map((field) => [field, []]));\n\n  for (let iteration = 0; iteration < iterations; iteration += 1) {\n    const sampledRows = [];\n    for (let index = 0; index < keys.length; index += 1) {\n      const sampledKey = keys[Math.floor(random() * keys.length)];\n      for (const row of clusters.get(sampledKey)) sampledRows.push(row);\n    }\n    const baseline = calculateMetrics(sampledRows, 'baselinePrediction');\n    const treatment = calculateMetrics(sampledRows, 'treatmentPrediction');\n    const difference = metricDifference(treatment, baseline);\n    for (const field of fields) {\n      if (difference[field] !== null) samples[field].push(difference[field]);\n    }\n  }\n\n  const intervals = {};\n  for (const field of fields) {\n    const values = samples[field].sort((a, b) => a - b);\n    intervals[field] = values.length === 0\n      ? null\n      : {\n          validIterationCount: values.length,\n          lower: round(percentile(values, 0.025)),\n          median: round(percentile(values, 0.5)),\n          upper: round(percentile(values, 0.975)),\n        };\n  }\n\n  return {\n    iterations,\n    seed,\n    clusterCount: keys.length,\n    clusterKey: 'content_hash with event_id fallback',\n    confidenceLevel: 0.95,\n    method: 'PAIRED_NONPARAMETRIC_CLUSTER_BOOTSTRAP_PERCENTILE_V1',\n    intervals,\n  };\n}\n\nfunction groupedMetrics(rows, field, minimumGroupSize) {\n  const groups = new Map();\n  for (const row of rows) {\n    const value = row[field] ?? 'UNSPECIFIED';\n    const key = String(value);\n    if (!groups.has(key)) groups.set(key, []);\n    groups.get(key).push(row);\n  }\n  return [...groups.entries()]\n    .map(([group, groupRows]) => {\n      const baseline = calculateMetrics(groupRows, 'baselinePrediction');\n      const treatment = calculateMetrics(groupRows, 'treatmentPrediction');\n      return {\n        group,\n        eventCount: groupRows.length,\n        meetsMinimumGroupSize: groupRows.length >= minimumGroupSize,\n        baseline,\n        treatment,\n        differenceTreatmentMinusBaseline: metricDifference(treatment, baseline),\n      };\n    })\n    .sort((left, right) => right.eventCount - left.eventCount || left.group.localeCompare(right.group));\n}\n\nfunction groundTruthReliability(rows) {\n  const pairStats = new Map();\n  let independentVoteEventCount = 0;\n  let multiRatedEventCount = 0;\n  let unanimousMultiRatedEventCount = 0;\n  let disagreementMultiRatedEventCount = 0;\n  let totalIndependentVotes = 0;\n\n  for (const row of rows) {\n    const votes = (Array.isArray(row.groundTruthVotes) ? row.groundTruthVotes : [])\n      .filter((vote) => vote\n        && vote.purpose === 'GROUND_TRUTH'\n        && ['TRUE_POSITIVE', 'FALSE_POSITIVE'].includes(vote.classification)\n        && String(vote.analystKey ?? '').trim() !== '')\n      .map((vote) => ({\n        analystKey: String(vote.analystKey),\n        classification: vote.classification,\n      }))\n      .sort((left, right) => left.analystKey.localeCompare(right.analystKey));\n\n    if (votes.length > 0) independentVoteEventCount += 1;\n    totalIndependentVotes += votes.length;\n    if (votes.length >= 2) {\n      multiRatedEventCount += 1;\n      if (new Set(votes.map((vote) => vote.classification)).size === 1) {\n        unanimousMultiRatedEventCount += 1;\n      } else {\n        disagreementMultiRatedEventCount += 1;\n      }\n    }\n\n    for (let leftIndex = 0; leftIndex < votes.length; leftIndex += 1) {\n      for (let rightIndex = leftIndex + 1; rightIndex < votes.length; rightIndex += 1) {\n        const left = votes[leftIndex];\n        const right = votes[rightIndex];\n        const pairKey = `${left.analystKey}\\u0000${right.analystKey}`;\n        if (!pairStats.has(pairKey)) {\n          pairStats.set(pairKey, {\n            analystA: left.analystKey,\n            analystB: right.analystKey,\n            eventCount: 0,\n            agreements: 0,\n            analystATruePositive: 0,\n            analystBTruePositive: 0,\n          });\n        }\n        const stats = pairStats.get(pairKey);\n        stats.eventCount += 1;\n        if (left.classification === right.classification) stats.agreements += 1;\n        if (left.classification === 'TRUE_POSITIVE') stats.analystATruePositive += 1;\n        if (right.classification === 'TRUE_POSITIVE') stats.analystBTruePositive += 1;\n      }\n    }\n  }\n\n  const pairwiseCohenKappa = [...pairStats.values()]\n    .map((stats) => {\n      const observedAgreement = ratio(stats.agreements, stats.eventCount);\n      const pATrue = ratio(stats.analystATruePositive, stats.eventCount);\n      const pBTrue = ratio(stats.analystBTruePositive, stats.eventCount);\n      const expectedAgreement = pATrue === null || pBTrue === null\n        ? null\n        : pATrue * pBTrue + (1 - pATrue) * (1 - pBTrue);\n      const kappa = observedAgreement === null\n        || expectedAgreement === null\n        || expectedAgreement === 1\n        ? null\n        : (observedAgreement - expectedAgreement) / (1 - expectedAgreement);\n      return {\n        analystA: stats.analystA,\n        analystB: stats.analystB,\n        eventCount: stats.eventCount,\n        observedAgreement: round(observedAgreement),\n        expectedAgreement: round(expectedAgreement),\n        cohenKappa: round(kappa),\n      };\n    })\n    .sort((left, right) => right.eventCount - left.eventCount\n      || left.analystA.localeCompare(right.analystA)\n      || left.analystB.localeCompare(right.analystB));\n\n  return {\n    independentVoteEventCount,\n    totalIndependentVotes,\n    multiRatedEventCount,\n    unanimousMultiRatedEventCount,\n    disagreementMultiRatedEventCount,\n    rawAgreementAmongMultiRatedEvents: round(\n      ratio(unanimousMultiRatedEventCount, multiRatedEventCount),\n    ),\n    pairwiseCohenKappa,\n  };\n}\n\nfunction operationalMetrics(rows, prefix, inputCostPerMillion, outputCostPerMillion) {\n  const inputTokens = rows.map((row) => finiteNumber(row[`${prefix}InputTokens`])).filter(Number.isFinite);\n  const outputTokens = rows.map((row) => finiteNumber(row[`${prefix}OutputTokens`])).filter(Number.isFinite);\n  const latencies = rows.map((row) => finiteNumber(row[`${prefix}LatencyMs`])).filter(Number.isFinite);\n  const totalInputTokens = inputTokens.reduce((sum, value) => sum + value, 0);\n  const totalOutputTokens = outputTokens.reduce((sum, value) => sum + value, 0);\n  const costAvailable = inputCostPerMillion !== null && outputCostPerMillion !== null;\n  return {\n    eventCount: rows.length,\n    eventsWithInputTokenData: inputTokens.length,\n    eventsWithOutputTokenData: outputTokens.length,\n    eventsWithLatencyData: latencies.length,\n    totalInputTokens,\n    totalOutputTokens,\n    meanInputTokens: round(ratio(totalInputTokens, inputTokens.length), 2),\n    meanOutputTokens: round(ratio(totalOutputTokens, outputTokens.length), 2),\n    meanLatencyMs: round(ratio(latencies.reduce((sum, value) => sum + value, 0), latencies.length), 2),\n    medianLatencyMs: round(median(latencies), 2),\n    estimatedCost: costAvailable\n      ? round(\n          totalInputTokens / 1_000_000 * inputCostPerMillion\n          + totalOutputTokens / 1_000_000 * outputCostPerMillion,\n          6,\n        )\n      : null,\n  };\n}\n\nconst dataset = parseJsonObject(rawDataset, 'evaluation dataset');\nconst counts = dataset.counts ?? {};\nconst pairing = dataset.pairing ?? {};\nconst baselineRun = dataset.baselineRun ?? {};\nconst treatmentRun = dataset.treatmentRun ?? {};\nconst rows = Array.isArray(dataset.rows) ? dataset.rows : [];\nconst protocolEvidence = dataset.protocolEvidence ?? {};\nconst baselineProtocolEvidence = protocolEvidence.baseline ?? {};\nconst treatmentProtocolEvidence = protocolEvidence.treatment ?? {};\nconst memorySourceEvidence = protocolEvidence.memorySourceRun ?? {};\nconst frozenSnapshotEvidence = protocolEvidence.frozenSnapshot ?? {};\nconst retrievalEvidence = protocolEvidence.retrievals ?? {};\nconst issues = [];\nconst warnings = [];\n\nfunction requireCondition(condition, message) {\n  if (!condition) issues.push(message);\n}\n\n// Evidence counters must be explicitly present numeric integers. Missing fields\n// must never become zero and accidentally pass a leakage/completeness gate.\nfor (const [name, object, fields] of [\n  ['counts', counts, ['cohortSize', 'cohortMismatchCount', 'missingBaselineResultCount',\n    'missingTreatmentResultCount', 'unresolvedGroundTruthCount', 'baselineMemoryRetrievalCount',\n    'treatmentMemoryRetrievalCount', 'treatmentMemoryHitEventCount', 'singleExpertCount',\n    'adjudicatedCount', 'consensusCount', 'treatmentMemorySourceNotBeforeTestCount',\n    'treatmentMemorySourceTimeMissingEventCount', 'treatmentMemorySourceFromEvaluatedRunEventCount',\n    'treatmentMemoryExactSourceDuplicateEventCount', 'baselineExtraAttempt1ResultCount',\n    'treatmentExtraAttempt1ResultCount']],\n  ['retrievals', retrievalEvidence, ['count', 'targetPositionMissingCount',\n    'sourceResultMissingCount', 'sourceTimeMissingCount', 'sourceFromEvaluatedRunCount',\n    'outsideSnapshotCount', 'snapshotMetadataMismatchCount', 'sourceRunNotMemorySourceCount',\n    'sourceRunNotTreatmentCount', 'sourcePositionMissingCount', 'sameOrFutureSourceCount',\n    'sameEventSourceCount']],\n  ['frozenSnapshot', frozenSnapshotEvidence, ['actualCount', 'metadataMismatchCount',\n    'sourceResultMissingCount', 'sourceRunMismatchCount', 'sourceTimeMissingCount',\n    'sourceNotBeforeEvaluationCount', 'sourceAfterRecordedCutoffCount', 'sourceFromEvaluatedRunCount']],\n  ['treatment', treatmentProtocolEvidence, ['recordedSnapshotCount']],\n  ['memorySourceRun', memorySourceEvidence, ['feedbackCount',\n    'feedbackBeforeCompletionCount', 'validatedReusableMemoryCount']],\n]) {\n  for (const field of fields) {\n    requireCondition(Number.isSafeInteger(object[field]) && object[field] >= 0,\n      `Missing or invalid non-negative evidence counter: ${name}.${field}.`);\n  }\n}\nrequireCondition(dataset.schemaVersion === 3, 'WF-07 requires dataset schema version 3 (migration 010).');\nrequireCondition(Number(baselineRun.experimentRunId) === request.baselineExperimentRunId,\n  'Dataset baseline run ID differs from the request.');\nrequireCondition(Number(treatmentRun.experimentRunId) === request.treatmentExperimentRunId,\n  'Dataset treatment run ID differs from the request.');\nrequireCondition(counts.baselineExtraAttempt1ResultCount === 0\n  && counts.treatmentExtraAttempt1ResultCount === 0,\n  'One or more initial predictions exist outside the frozen evaluation cohort.');\n\nrequireCondition(baselineRun.status === 'COMPLETED', 'Baseline experiment run is not COMPLETED.');\nrequireCondition(treatmentRun.status === 'COMPLETED', 'Treatment experiment run is not COMPLETED.');\nrequireCondition(baselineRun.memoryEnabled === false, 'Baseline experiment run must have memory disabled.');\nrequireCondition(treatmentRun.memoryEnabled === true, 'Treatment experiment run must have memory enabled.');\nrequireCondition(pairing.baselineDefinitionFound === true, 'Baseline run has no frozen WF-06 batch definition.');\nrequireCondition(pairing.treatmentDefinitionFound === true, 'Treatment run has no frozen WF-06 batch definition.');\nrequireCondition(pairing.treatmentClonedFromBaseline === true, 'Treatment run was not cloned from the baseline run.');\nrequireCondition(pairing.cohortFingerprintMatch === true, 'Baseline and treatment cohorts differ.');\nrequireCondition(pairing.contextFingerprintMatch === true, 'Baseline and treatment static-context snapshots differ.');\nrequireCondition(pairing.conditionFingerprintMatch === true, 'Baseline and treatment non-memory model conditions differ.');\nrequireCondition(integer(counts.cohortSize) > 0, 'The paired cohort is empty.');\nrequireCondition(integer(counts.cohortMismatchCount) === 0, 'The paired event sequence differs between runs.');\nrequireCondition(integer(counts.missingBaselineResultCount) === 0, 'One or more baseline predictions are missing.');\nrequireCondition(integer(counts.missingTreatmentResultCount) === 0, 'One or more treatment predictions are missing.');\nrequireCondition(integer(counts.unresolvedGroundTruthCount) === 0, 'One or more events lack resolved binary ground truth.');\nrequireCondition(integer(counts.baselineMemoryRetrievalCount) === 0, 'The memory-disabled baseline has memory retrieval records.');\nrequireCondition(rows.length === integer(counts.cohortSize), 'Evaluation row count does not match the paired cohort size.');\nrequireCondition(typeof dataset.datasetFingerprint === 'string' && dataset.datasetFingerprint.length > 0, 'Dataset fingerprint is missing.');\n\nrequireCondition(\n  protocolEvidence.schemaVersion === 1,\n  'WF-07 protocol provenance evidence is missing or has an unsupported schema version.',\n);\nrequireCondition(\n  protocolEvidence.algorithmVersion === 'WF07_PROTOCOL_PROVENANCE_V2',\n  'WF-07 protocol provenance algorithm version is missing or unsupported.',\n);\nrequireCondition(\n  protocolEvidence.expectedEvaluationProtocol === request.protocol,\n  'The database protocol evidence was built for a different evaluation protocol.',\n);\nrequireCondition(\n  protocolEvidence.protocolMappingValid === true,\n  'WF-06 memory protocols do not match the selected WF-07 evaluation protocol.',\n);\nrequireCondition(\n  baselineProtocolEvidence.definitionFound === true,\n  'Baseline run has no explicit WF-06 memory-protocol definition.',\n);\nrequireCondition(\n  treatmentProtocolEvidence.definitionFound === true,\n  'Treatment run has no explicit WF-06 memory-protocol definition.',\n);\nrequireCondition(\n  baselineProtocolEvidence.memoryProtocol === 'NONE',\n  'Baseline WF-06 memory protocol must be NONE.',\n);\nrequireCondition(\n  integer(retrievalEvidence.targetPositionMissingCount) === 0,\n  'One or more treatment memory retrievals cannot be mapped to the frozen cohort sequence.',\n);\nrequireCondition(\n  integer(retrievalEvidence.sourceResultMissingCount) === 0,\n  'One or more treatment memory retrievals have no source triage result.',\n);\n\nif (request.protocol === 'TEMPORAL_HOLDOUT_FROZEN_MEMORY') {\n  requireCondition(\n    treatmentProtocolEvidence.memoryProtocol === 'FROZEN_PRIOR_PERIOD',\n    'Temporal holdout requires treatment memoryProtocol=FROZEN_PRIOR_PERIOD.',\n  );\n  requireCondition(\n    memorySourceEvidence.found === true\n      && memorySourceEvidence.status === 'COMPLETED',\n    'Frozen treatment requires a completed prior-period source run.',\n  );\n  requireCondition(\n    ['ONLINE_ADAPTIVE', 'POST_HOC_FEEDBACK'].includes(memorySourceEvidence.sourceMode),\n    'Frozen treatment memory source mode must be ONLINE_ADAPTIVE or POST_HOC_FEEDBACK.',\n  );\n  requireCondition(\n    memorySourceEvidence.sourceModeConsistent === true,\n    'Frozen treatment memory-source mode is inconsistent with its recorded source run.',\n  );\n  if (memorySourceEvidence.sourceMode === 'ONLINE_ADAPTIVE') {\n    requireCondition(\n      memorySourceEvidence.memoryEnabled === true\n        && memorySourceEvidence.memoryProtocol === 'ONLINE_ADAPTIVE',\n      'ONLINE_ADAPTIVE memory source must be memory-enabled with memoryProtocol=ONLINE_ADAPTIVE.',\n    );\n  } else if (memorySourceEvidence.sourceMode === 'POST_HOC_FEEDBACK') {\n    requireCondition(\n      memorySourceEvidence.memoryEnabled === false\n        && memorySourceEvidence.memoryProtocol === 'NONE',\n      'POST_HOC_FEEDBACK source must be a completed stateless run with memoryProtocol=NONE.',\n    );\n    requireCondition(\n      integer(memorySourceEvidence.feedbackCount) > 0,\n      'POST_HOC_FEEDBACK source contains no FEEDBACK validations.',\n    );\n    requireCondition(\n      integer(memorySourceEvidence.feedbackBeforeCompletionCount) === 0,\n      'POST_HOC_FEEDBACK source contains FEEDBACK created before source-run completion.',\n    );\n    requireCondition(\n      integer(memorySourceEvidence.validatedReusableMemoryCount) > 0,\n      'POST_HOC_FEEDBACK source contains no validated reusable memory.',\n    );\n  }\n  requireCondition(\n    memorySourceEvidence.recordedMaxEventTimeMatches === true,\n    'Frozen treatment memory-source cutoff no longer matches the source cohort.',\n  );\n  requireCondition(\n    integer(treatmentProtocolEvidence.recordedSnapshotCount) > 0,\n    'Frozen treatment has no recorded prior-period memory snapshot.',\n  );\n  requireCondition(\n    frozenSnapshotEvidence.fingerprintMatchesDefinition === true,\n    'Frozen treatment memory snapshot count or fingerprint differs from its immutable definition.',\n  );\n  requireCondition(\n    integer(frozenSnapshotEvidence.metadataMismatchCount) === 0,\n    'Frozen memory snapshot metadata no longer matches memory_item provenance.',\n  );\n  requireCondition(\n    integer(frozenSnapshotEvidence.sourceResultMissingCount) === 0,\n    'Frozen memory snapshot contains an item with no source triage result.',\n  );\n  requireCondition(\n    integer(frozenSnapshotEvidence.sourceRunMismatchCount) === 0,\n    'Frozen memory snapshot contains knowledge from a run other than the declared Month-1 source.',\n  );\n  requireCondition(\n    integer(frozenSnapshotEvidence.sourceTimeMissingCount) === 0,\n    'Frozen memory snapshot contains knowledge whose source event has no timestamp.',\n  );\n  requireCondition(\n    integer(frozenSnapshotEvidence.sourceNotBeforeEvaluationCount) === 0,\n    'Frozen memory snapshot contains knowledge sourced at or after the evaluation start.',\n  );\n  requireCondition(\n    integer(frozenSnapshotEvidence.sourceAfterRecordedCutoffCount) === 0,\n    'Frozen memory snapshot contains knowledge after its recorded prior-period cutoff.',\n  );\n  requireCondition(\n    integer(frozenSnapshotEvidence.sourceFromEvaluatedRunCount) === 0,\n    'Frozen memory snapshot contains knowledge from one of the evaluated runs.',\n  );\n  requireCondition(\n    integer(retrievalEvidence.outsideSnapshotCount) === 0,\n    'Frozen treatment retrieved memory outside the immutable prior-period snapshot.',\n  );\n  requireCondition(\n    integer(retrievalEvidence.snapshotMetadataMismatchCount) === 0,\n    'Frozen treatment retrieved a memory version that differs from the snapshot.',\n  );\n  requireCondition(\n    integer(retrievalEvidence.sourceRunNotMemorySourceCount) === 0,\n    'Frozen treatment retrieved memory from a run other than the declared prior-period source.',\n  );\n  requireCondition(\n    integer(counts.treatmentMemorySourceNotBeforeTestCount) === 0,\n    'Frozen-memory treatment retrieved knowledge sourced at or after the evaluation start.',\n  );\n  requireCondition(\n    integer(counts.treatmentMemorySourceTimeMissingEventCount) === 0\n      && integer(retrievalEvidence.sourceTimeMissingCount) === 0,\n    'Frozen-memory treatment used memory whose source event has no timestamp.',\n  );\n  requireCondition(\n    integer(counts.treatmentMemorySourceFromEvaluatedRunEventCount) === 0\n      && integer(retrievalEvidence.sourceFromEvaluatedRunCount) === 0,\n    'Frozen-memory treatment used memory sourced from one of the evaluated runs.',\n  );\n} else {\n  requireCondition(false, 'WF-07 input validation failed: unsupported protocol ' + request.protocol + '.');\n}\n\nif (integer(counts.treatmentMemoryRetrievalCount) === 0) {\n  warnings.push('Treatment completed without any recorded memory retrieval; the paired result measures availability of memory but contains no observed memory exposure.');\n}\nif (integer(counts.singleExpertCount) > 0) {\n  warnings.push(`${integer(counts.singleExpertCount)} event(s) rely on one independent expert label; report this limitation and the double-labeled reliability subset.`);\n}\nif (integer(counts.treatmentMemoryExactSourceDuplicateEventCount) > 0) {\n  warnings.push(`${integer(counts.treatmentMemoryExactSourceDuplicateEventCount)} event(s) retrieved memory from an exact content-hash duplicate; interpret the non-duplicate sensitivity analysis separately.`);\n}\n\nconst readiness = {\n  readyForFinalEvaluation: issues.length === 0,\n  issues,\n  warnings,\n  protocol: request.protocol,\n  datasetFingerprint: dataset.datasetFingerprint ?? null,\n  baselineRun,\n  treatmentRun,\n  pairing,\n  counts,\n  protocolEvidence,\n};\n\nif (issues.length > 0) {\n  return [{ json: readiness }];\n}\n\nconst normalizedRows = rows.map((row, index) => {\n  const truth = row.groundTruthLabel;\n  const baselinePrediction = row.baselinePrediction;\n  const treatmentPrediction = row.treatmentPrediction;\n  for (const [label, value, allowed] of [\n    ['groundTruthLabel', truth, ['TRUE_POSITIVE', 'FALSE_POSITIVE']],\n    ['baselinePrediction', baselinePrediction, ['TRUE_POSITIVE', 'FALSE_POSITIVE', 'NEEDS_MANUAL_REVIEW']],\n    ['treatmentPrediction', treatmentPrediction, ['TRUE_POSITIVE', 'FALSE_POSITIVE', 'NEEDS_MANUAL_REVIEW']],\n  ]) {\n    if (!allowed.includes(value)) {\n      throw new Error(`WF-07 row ${index + 1} has invalid ${label}: ${value}`);\n    }\n  }\n  const eventId = integer(row.eventId, -1);\n  const sequenceNumber = integer(row.sequenceNumber, -1);\n  if (eventId <= 0 || sequenceNumber !== index + 1) {\n    throw new Error(`WF-07 row ${index + 1} has invalid event or sequence ID.`);\n  }\n  return {\n    ...row,\n    eventId,\n    sequenceNumber,\n    clusterKey: String(row.clusterKey || `event:${eventId}`),\n    treatmentMemoryCount: integer(row.treatmentMemoryCount),\n    baselineMemoryCount: integer(row.baselineMemoryCount),\n    treatmentMemorySourceTimeMissingCount: integer(row.treatmentMemorySourceTimeMissingCount),\n    treatmentMemorySourceFromEvaluatedRunCount: integer(row.treatmentMemorySourceFromEvaluatedRunCount),\n    treatmentMemoryExactSourceDuplicate: row.treatmentMemoryExactSourceDuplicate === true,\n  };\n});\n\nif (new Set(normalizedRows.map((row) => row.eventId)).size !== normalizedRows.length) {\n  throw new Error('WF-07 dataset contains duplicate event IDs.');\n}\nfor (const row of normalizedRows) {\n  for (const prefix of ['baseline', 'treatment']) {\n    const resultId = Number(row[`${prefix}TriageResultId`]);\n    if (!Number.isSafeInteger(resultId) || resultId <= 0) {\n      throw new Error(`WF-07 event ${row.eventId} has an invalid ${prefix} result ID.`);\n    }\n    const ids = row[`${prefix}MemoryIds`];\n    if (!Array.isArray(ids) || ids.length !== row[`${prefix}MemoryCount`]\n        || (prefix === 'baseline' && ids.length !== 0)) {\n      throw new Error(`WF-07 event ${row.eventId} has inconsistent ${prefix} memory evidence.`);\n    }\n    for (const field of ['InputTokens', 'OutputTokens', 'LatencyMs']) {\n      const value = row[`${prefix}${field}`];\n      if (value !== null && (!Number.isSafeInteger(value) || value < 0)) {\n        throw new Error(`WF-07 event ${row.eventId} has invalid ${prefix}${field}.`);\n      }\n    }\n  }\n}\n\nconst baselineMetrics = calculateMetrics(normalizedRows, 'baselinePrediction');\nconst treatmentMetrics = calculateMetrics(normalizedRows, 'treatmentPrediction');\nconst difference = metricDifference(treatmentMetrics, baselineMetrics);\nconst paired = pairedComparison(normalizedRows);\nconst bootstrap = clusteredBootstrap(\n  normalizedRows,\n  request.bootstrapIterations,\n  request.bootstrapSeed,\n);\n\nconst uniqueClusterRows = [...new Map(\n  [...normalizedRows]\n    .sort((left, right) => left.sequenceNumber - right.sequenceNumber)\n    .map((row) => [row.clusterKey, row]),\n).values()];\nconst uniqueClusterBaseline = calculateMetrics(uniqueClusterRows, 'baselinePrediction');\nconst uniqueClusterTreatment = calculateMetrics(uniqueClusterRows, 'treatmentPrediction');\n\nconst memoryHitRows = normalizedRows.filter((row) => row.treatmentMemoryCount > 0);\nconst noMemoryHitRows = normalizedRows.filter((row) => row.treatmentMemoryCount === 0);\nconst exactTrainingDuplicateRows = memoryHitRows.filter((row) => row.treatmentMemoryExactSourceDuplicate);\nconst nonExactTrainingDuplicateRows = memoryHitRows.filter((row) => !row.treatmentMemoryExactSourceDuplicate);\n\nconst strata = {\n  minimumGroupSize: request.minimumGroupSize,\n  byMonth: groupedMetrics(normalizedRows, 'monthBucket', request.minimumGroupSize),\n  byApplication: groupedMetrics(normalizedRows, 'applicationKey', request.minimumGroupSize),\n  byListener: groupedMetrics(normalizedRows, 'listenerKey', request.minimumGroupSize),\n  byRuleId: groupedMetrics(normalizedRows, 'ruleId', request.minimumGroupSize),\n  treatmentMemoryExposure: {\n    withMemoryHit: memoryHitRows.length === 0 ? null : {\n      eventCount: memoryHitRows.length,\n      treatment: calculateMetrics(memoryHitRows, 'treatmentPrediction'),\n      baselineOnSameEvents: calculateMetrics(memoryHitRows, 'baselinePrediction'),\n    },\n    withoutMemoryHit: noMemoryHitRows.length === 0 ? null : {\n      eventCount: noMemoryHitRows.length,\n      treatment: calculateMetrics(noMemoryHitRows, 'treatmentPrediction'),\n      baselineOnSameEvents: calculateMetrics(noMemoryHitRows, 'baselinePrediction'),\n    },\n  },\n  treatmentMemoryGeneralization: {\n    exactSourceDuplicate: exactTrainingDuplicateRows.length === 0 ? null : {\n      eventCount: exactTrainingDuplicateRows.length,\n      treatment: calculateMetrics(exactTrainingDuplicateRows, 'treatmentPrediction'),\n      baselineOnSameEvents: calculateMetrics(exactTrainingDuplicateRows, 'baselinePrediction'),\n    },\n    nonExactSourceDuplicate: nonExactTrainingDuplicateRows.length === 0 ? null : {\n      eventCount: nonExactTrainingDuplicateRows.length,\n      treatment: calculateMetrics(nonExactTrainingDuplicateRows, 'treatmentPrediction'),\n      baselineOnSameEvents: calculateMetrics(nonExactTrainingDuplicateRows, 'baselinePrediction'),\n    },\n  },\n  exactDuplicateSensitivity: {\n    clusterKey: 'content_hash with event_id fallback',\n    representative: 'Last chronological event per exact content hash; identical rule for both conditions.',\n    originalEventCount: normalizedRows.length,\n    uniqueClusterCount: uniqueClusterRows.length,\n    baseline: uniqueClusterBaseline,\n    treatment: uniqueClusterTreatment,\n    differenceTreatmentMinusBaseline: metricDifference(uniqueClusterTreatment, uniqueClusterBaseline),\n  },\n};\n\nconst baselineOperational = operationalMetrics(\n  normalizedRows,\n  'baseline',\n  request.inputCostPerMillion,\n  request.outputCostPerMillion,\n);\nconst treatmentOperational = operationalMetrics(\n  normalizedRows,\n  'treatment',\n  request.inputCostPerMillion,\n  request.outputCostPerMillion,\n);\nconst distinctTreatmentMemoryIds = new Set(\n  normalizedRows.flatMap((row) => Array.isArray(row.treatmentMemoryIds) ? row.treatmentMemoryIds : []),\n);\nconst operational = {\n  currency: request.costCurrency,\n  inputCostPerMillion: request.inputCostPerMillion,\n  outputCostPerMillion: request.outputCostPerMillion,\n  baseline: baselineOperational,\n  treatment: treatmentOperational,\n  treatmentMinusBaseline: {\n    totalInputTokens: treatmentOperational.totalInputTokens - baselineOperational.totalInputTokens,\n    totalOutputTokens: treatmentOperational.totalOutputTokens - baselineOperational.totalOutputTokens,\n    meanLatencyMs: treatmentOperational.meanLatencyMs === null || baselineOperational.meanLatencyMs === null\n      ? null\n      : round(treatmentOperational.meanLatencyMs - baselineOperational.meanLatencyMs, 2),\n    estimatedCost: treatmentOperational.estimatedCost === null || baselineOperational.estimatedCost === null\n      ? null\n      : round(treatmentOperational.estimatedCost - baselineOperational.estimatedCost, 6),\n  },\n  treatmentMemory: {\n    retrievalCount: integer(counts.treatmentMemoryRetrievalCount),\n    hitEventCount: integer(counts.treatmentMemoryHitEventCount),\n    hitEventRate: round(ratio(integer(counts.treatmentMemoryHitEventCount), normalizedRows.length)),\n    distinctMemoryCount: distinctTreatmentMemoryIds.size,\n  },\n};\n\nconst reliability = groundTruthReliability(normalizedRows);\n\nconst groundTruthSummary = {\n  policy: 'ADJUDICATION_ELSE_UNANIMOUS_LATEST_EXPERT_VOTES_V1',\n  minimumGroundTruthVotes: request.minimumGroundTruthVotes,\n  resolvedEventCount: normalizedRows.length,\n  adjudicatedCount: integer(counts.adjudicatedCount),\n  consensusCount: integer(counts.consensusCount),\n  singleExpertCount: integer(counts.singleExpertCount),\n  unresolvedCount: integer(counts.unresolvedGroundTruthCount),\n  reliability,\n};\n\nconst metrics = {\n  definition: {\n    metricAlgorithmVersion: 'WF07_PAIRED_STRICT_ABSTENTION_V2',\n    predictionLabels: ['TRUE_POSITIVE', 'FALSE_POSITIVE', 'NEEDS_MANUAL_REVIEW'],\n    groundTruthLabels: ['TRUE_POSITIVE', 'FALSE_POSITIVE'],\n    undefinedClassF1: 'Null only when the F1 denominator is zero; fixed two-class macro-F1 is null if either class F1 is undefined.',\n    manualReviewTreatment: 'Counted as failure to auto-classify for strict class F1/recall; reported separately as abstention.',\n    unsafeFalseNegative: 'Ground-truth malicious event predicted FALSE_POSITIVE.',\n    benignFalsePositive: 'Ground-truth benign event predicted TRUE_POSITIVE.',\n  },\n  baseline: baselineMetrics,\n  treatment: treatmentMetrics,\n  differenceTreatmentMinusBaseline: difference,\n  bootstrapDifferenceConfidenceIntervals: bootstrap,\n};\n\nconst eventRows = normalizedRows.map((row) => ({\n  event_id: row.eventId,\n  sequence_number: row.sequenceNumber,\n  event_time: row.eventTime,\n  month_bucket: row.monthBucket,\n  application_key: row.applicationKey ?? null,\n  listener_key: row.listenerKey ?? null,\n  rule_id: row.ruleId ?? null,\n  rule_group: row.ruleGroup ?? null,\n  content_hash: row.contentHash ?? null,\n  cluster_key: row.clusterKey,\n  ground_truth_label: row.groundTruthLabel,\n  ground_truth_source: row.groundTruthSource,\n  ground_truth_validation_ids: row.groundTruthValidationIds ?? [],\n  ground_truth_votes: row.groundTruthVotes ?? [],\n  ground_truth_vote_count: integer(row.groundTruthVoteCount),\n  adjudication_count: integer(row.adjudicationCount),\n  baseline_triage_result_id: integer(row.baselineTriageResultId),\n  baseline_prediction: row.baselinePrediction,\n  baseline_correct: row.baselinePrediction === row.groundTruthLabel,\n  baseline_input_tokens: finiteNumber(row.baselineInputTokens),\n  baseline_output_tokens: finiteNumber(row.baselineOutputTokens),\n  baseline_latency_ms: finiteNumber(row.baselineLatencyMs),\n  baseline_memory_ids: row.baselineMemoryIds ?? [],\n  treatment_triage_result_id: integer(row.treatmentTriageResultId),\n  treatment_prediction: row.treatmentPrediction,\n  treatment_correct: row.treatmentPrediction === row.groundTruthLabel,\n  treatment_input_tokens: finiteNumber(row.treatmentInputTokens),\n  treatment_output_tokens: finiteNumber(row.treatmentOutputTokens),\n  treatment_latency_ms: finiteNumber(row.treatmentLatencyMs),\n  treatment_memory_ids: row.treatmentMemoryIds ?? [],\n  treatment_memory_source_run_ids: row.treatmentMemorySourceRunIds ?? [],\n  treatment_memory_minimum_source_event_time: row.treatmentMemoryMinimumSourceEventTime ?? null,\n  treatment_memory_maximum_source_event_time: row.treatmentMemoryMaximumSourceEventTime ?? null,\n  treatment_memory_source_time_missing_count: integer(row.treatmentMemorySourceTimeMissingCount),\n  treatment_memory_source_from_evaluated_run_count: integer(row.treatmentMemorySourceFromEvaluatedRunCount),\n  treatment_memory_exact_source_duplicate: row.treatmentMemoryExactSourceDuplicate === true,\n}));\n\nconst payload = {\n  evaluationName: request.evaluationName,\n  baselineExperimentRunId: baselineRun.experimentRunId,\n  treatmentExperimentRunId: treatmentRun.experimentRunId,\n  protocol: request.protocol,\n  metricAlgorithmVersion: 'WF07_PAIRED_STRICT_ABSTENTION_V2',\n  groundTruthPolicy: groundTruthSummary.policy,\n  minimumGroundTruthVotes: request.minimumGroundTruthVotes,\n  bootstrapIterations: request.bootstrapIterations,\n  bootstrapSeed: request.bootstrapSeed,\n  minimumGroupSize: request.minimumGroupSize,\n  datasetFingerprint: dataset.datasetFingerprint,\n  sourceRevision: request.sourceRevision,\n  parameters: {\n    artifactRevision: request.artifactRevision,\n    costCurrency: request.costCurrency,\n    inputCostPerMillion: request.inputCostPerMillion,\n    outputCostPerMillion: request.outputCostPerMillion,\n    temporalHoldoutLeakageCheckApplied: request.protocol === 'TEMPORAL_HOLDOUT_FROZEN_MEMORY',\n    baselineRunSnapshot: baselineRun,\n    treatmentRunSnapshot: treatmentRun,\n    pairingSnapshot: pairing,\n    datasetCounts: counts,\n    protocolEvidence,\n  },\n  metrics,\n  pairedComparison: paired,\n  strata,\n  operational,\n  groundTruthSummary,\n  evaluatedEventCount: normalizedRows.length,\n};\n\nreturn [{\n  json: {\n    ...readiness,\n    readyForFinalEvaluation: true,\n    evaluationName: request.evaluationName,\n    metricAlgorithmVersion: payload.metricAlgorithmVersion,\n    metrics,\n    pairedComparison: paired,\n    strata,\n    operational,\n    groundTruthSummary,\n    evaluatedEventCount: normalizedRows.length,\n    payloadJson: JSON.stringify(payload),\n    eventRowsJson: JSON.stringify(eventRows),\n  },\n}];"
+      },
+      "id": "07000000-0000-4000-8000-000000000005",
+      "name": "Compute Paired Evaluation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "07000000-0000-4000-8000-000000000601",
+              "leftValue": "={{ $json.readyForFinalEvaluation }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "07000000-0000-4000-8000-000000000006",
+      "name": "Ready for Final Evaluation?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT public.persist_paired_evaluation_v2($1::jsonb, $2::jsonb) AS evaluation;",
+        "options": {
+          "queryReplacement": "={{ [ $json.payloadJson, $json.eventRowsJson ] }}"
+        }
+      },
+      "id": "07000000-0000-4000-8000-000000000007",
+      "name": "Persist Immutable Evaluation Snapshot",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        -100
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__POSTGRES_CREDENTIAL_ID__",
+          "name": "Postgres - WAF Triage"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "// Only the database read-back is exported. No raw WAF payloads or model calls.\nconst raw = $input.first().json.evaluation;\nlet persisted = raw;\nif (typeof persisted === 'string') {\n  try { persisted = JSON.parse(persisted); }\n  catch { throw new Error('WF-07 persistence returned invalid JSON.'); }\n}\nconst computed = $('Compute Paired Evaluation').first().json;\nconst fail = (message) => { throw new Error(`WF-07 export refused: ${message}`); };\nif (!persisted || typeof persisted !== 'object' || Array.isArray(persisted)) fail('missing persistence object.');\nif (!['CREATED', 'EXISTING'].includes(persisted.evaluationAction)) fail('unknown persistence action.');\nconst snapshot = persisted.snapshot;\nconst rows = persisted.eventRows;\nif (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) || !Array.isArray(rows)) {\n  fail('migration 010 stored snapshot/event rows are missing.');\n}\nconst id = Number(persisted.evaluationId);\nif (!Number.isSafeInteger(id) || id <= 0 || Number(snapshot.evaluationId) !== id) fail('invalid evaluation ID.');\nif (snapshot.inputFingerprint !== persisted.inputFingerprint\n    || snapshot.datasetFingerprint !== computed.datasetFingerprint\n    || snapshot.metricAlgorithmVersion !== computed.metricAlgorithmVersion\n    || snapshot.protocol !== computed.protocol\n    || snapshot.evaluatedEventCount !== computed.evaluatedEventCount\n    || persisted.evaluatedEventCount !== rows.length\n    || rows.length !== snapshot.evaluatedEventCount) fail('stored metadata/counts disagree.');\nif (!/^[a-f0-9]{32,64}$/.test(String(persisted.inputFingerprint))) fail('invalid input fingerprint.');\nif (rows.some((row, index) => Number(row.evaluation_id) !== id || row.sequence_number !== index + 1)) {\n  fail('stored export rows are not the expected ordered cohort.');\n}\nif (new Set(rows.map((row) => String(row.event_id))).size !== rows.length) fail('duplicate stored events.');\n\n// Stable JSON key order makes same-snapshot exports byte-for-byte reproducible.\nfunction canonical(value) {\n  if (Array.isArray(value)) return value.map(canonical);\n  if (value !== null && typeof value === 'object') {\n    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])]));\n  }\n  return value;\n}\nconst columns = [\n  'evaluation_id', 'event_id', 'sequence_number', 'event_time', 'month_bucket',\n  'application_key', 'listener_key', 'rule_id', 'rule_group', 'content_hash', 'cluster_key',\n  'ground_truth_label', 'ground_truth_source', 'ground_truth_vote_count', 'adjudication_count',\n  'ground_truth_validation_ids', 'baseline_triage_result_id', 'baseline_prediction', 'baseline_correct',\n  'baseline_input_tokens', 'baseline_output_tokens', 'baseline_latency_ms', 'baseline_memory_ids',\n  'treatment_triage_result_id', 'treatment_prediction', 'treatment_correct', 'treatment_input_tokens',\n  'treatment_output_tokens', 'treatment_latency_ms', 'treatment_memory_ids', 'treatment_memory_source_run_ids',\n  'treatment_memory_minimum_source_event_time', 'treatment_memory_maximum_source_event_time',\n  'treatment_memory_exact_source_duplicate',\n];\nlet protectedCellCount = 0;\nfunction csvCell(value) {\n  if (value === null || value === undefined) return '\"\"';\n  let text = typeof value === 'object' ? JSON.stringify(canonical(value)) : String(value);\n  // Quoting alone does NOT prevent spreadsheet formula execution. Protect text\n  // cells, retaining original unmodified values in the lossless JSON export.\n  if (typeof value === 'string' && (/^[\\s\\u0000-\\u0020]*[=+\\-@]/u.test(text) || /^[\\t\\r\\n]/.test(text))) {\n    text = `'${text}`;\n    protectedCellCount += 1;\n  }\n  text = text.replace(/\\u0000/g, '\\\\u0000');\n  return `\"${text.replace(/\"/g, '\"\"')}\"`;\n}\nconst csv = '\\uFEFF' + [columns.map(csvCell).join(','), ...rows.map((row) => columns.map((key) => csvCell(row[key])).join(','))].join('\\r\\n') + '\\r\\n';\nconst report = {\n  exportVersion: 'WF07_EXPORT_V1',\n  ...snapshot,\n  eventRows: rows,\n  csv: { delimiter: ',', encoding: 'UTF-8 with BOM', formulaProtectedCellCount: protectedCellCount,\n    note: 'Potential formula text is prefixed with an apostrophe in CSV only; JSON is lossless.' },\n};\nconst filename = `wf07-evaluation-${id}-${persisted.inputFingerprint}`;\nconst binary = {\n  evaluationJson: await this.helpers.prepareBinaryData(\n    Buffer.from(JSON.stringify(canonical(report), null, 2) + '\\n', 'utf8'), `${filename}.json`, 'application/json'),\n  pairedEventsCsv: await this.helpers.prepareBinaryData(\n    Buffer.from(csv, 'utf8'), `${filename}-events.csv`, 'text/csv'),\n};\nreturn [{\n  json: {\n    ...snapshot,\n    evaluationAction: persisted.evaluationAction,\n    readyForFinalEvaluation: true,\n    persisted: true,\n    warnings: computed.warnings ?? [],\n    protocolEvidence: snapshot.parameters.protocolEvidence,\n    exports: { json: `${filename}.json`, csv: `${filename}-events.csv`, protectedCellCount },\n  },\n  binary,\n}];\n"
+      },
+      "id": "07000000-0000-4000-8000-000000000008",
+      "name": "Build Persisted Evaluation Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const computed = $input.first().json;\nreturn [{\n  json: {\n    readyForFinalEvaluation: false,\n    persisted: false,\n    evaluationName: $('Normalize Evaluation Request').first().json.evaluationName,\n    protocol: computed.protocol,\n    issues: computed.issues ?? ['Unknown evaluation readiness failure.'],\n    warnings: computed.warnings ?? [],\n    datasetFingerprint: computed.datasetFingerprint ?? null,\n    baselineRun: computed.baselineRun ?? null,\n    treatmentRun: computed.treatmentRun ?? null,\n    pairing: computed.pairing ?? null,\n    counts: computed.counts ?? null,\n    protocolEvidence: computed.protocolEvidence ?? null,\n  },\n}];"
+      },
+      "id": "07000000-0000-4000-8000-000000000009",
+      "name": "Build Evaluation Readiness Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        160
+      ]
+    }
+  ],
+  "connections": {
+    "Evaluation Form": {
+      "main": [
+        [
+          {
+            "node": "Normalize Evaluation Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Normalize Evaluation Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Evaluation Request": {
+      "main": [
+        [
+          {
+            "node": "Load Paired Evaluation Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Paired Evaluation Dataset": {
+      "main": [
+        [
+          {
+            "node": "Compute Paired Evaluation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Paired Evaluation": {
+      "main": [
+        [
+          {
+            "node": "Ready for Final Evaluation?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ready for Final Evaluation?": {
+      "main": [
+        [
+          {
+            "node": "Persist Immutable Evaluation Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Evaluation Readiness Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Persist Immutable Evaluation Snapshot": {
+      "main": [
+        [
+          {
+            "node": "Build Persisted Evaluation Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
+

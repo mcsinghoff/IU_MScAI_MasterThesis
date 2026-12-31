@@ -1,0 +1,13 @@
+# Illustrative RQ1 case comparison
+
+The researcher selected one case from each of three outcome types. All are from July evaluation `2`. They illustrate recorded behavior and do not estimate the frequency of each mechanism. Full supplied rationales, matched values, and retrieved memory facts are in [illustrative-cases.json](illustrative-cases.json). The reference labels, predictions, and memory IDs were checked against the archived evaluation.
+
+| Case | Event and context | Reference label | Baseline output | Frozen-memory output | Retrieved memory and interpretation |
+| --- | --- | --- | --- | --- | --- |
+| Improved benign case | Event 207; APP-003; CRS 941130; `/api/assets/import`; image data URI | Benign (`FALSE_POSITIVE`) | `NEEDS_MANUAL_REVIEW`: legitimate image input was plausible, but the available context did not establish expected use | `FALSE_POSITIVE`: the rationale identifies image data URIs as expected input in this scope | Memory 11 states that the endpoint accepts base64-encoded image data. The correct benign decision is consistent with the retrieved application-specific knowledge |
+| New malicious abstention | Event 317; APP-004; CRS 932130; `/api/pipelines/validate`; `template:$(uname -a)` | Malicious (`TRUE_POSITIVE`) | `TRUE_POSITIVE`: explicit command substitution was treated as a command-injection probe | `NEEDS_MANUAL_REVIEW`: the rationale cites uncertainty about downstream execution semantics | Memory 6 says similar template syntax may be legitimate but requires manual review without execution context. Automatic malicious recall decreases for this case; it is not an unsafe benign classification |
+| Persistently unresolved benign case | Event 212; APP-004; CRS 932130; `/api/pipelines/validate`; a backup template containing `$(date +%H%M)` | Benign (`FALSE_POSITIVE`) | `NEEDS_MANUAL_REVIEW`: legitimate templating could not be distinguished from executable shell syntax | `NEEDS_MANUAL_REVIEW`: retrieved information still did not establish safe downstream handling | The same memory 6 preserves uncertainty rather than resolving the benign case. Retrieval alone does not guarantee a correct automatic decision |
+
+All listed memories were rank 1 and were retrieved with `NORMALIZED_PATH_V2`. Memory 11 belongs to APP-003/rule 941130; memory 6 belongs to APP-004/rule 932130. The baseline uses no persistent memory.
+
+The rationales describe the model's stated use of the evidence. They are not direct observations of internal reasoning. A separate controlled ablation would be needed to isolate the causal contribution of an individual memory passage.

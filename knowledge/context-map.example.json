@@ -1,0 +1,23 @@
+{
+  "applications": [
+    {
+      "applicationKey": "example-app",
+      "contextFile": "knowledge/applications/example-app.md",
+      "hostnames": [
+        "example.invalid"
+      ]
+    }
+  ],
+  "listeners": [
+    {
+      "listenerKey": "example-listener",
+      "applicationKey": "example-app",
+      "contextFile": "knowledge/listeners/example-listener.md",
+      "hostnames": [
+        "example.invalid"
+      ],
+      "environment": "PROD",
+      "wafMode": "PREVENTION"
+    }
+  ]
+}

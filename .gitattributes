@@ -1,0 +1,6 @@
+# Preserve exported WF-07 research artifacts byte-for-byte.
+# Their SHA-256 hashes in MANIFEST.md refer to the original n8n exports.
+results/wf07/**/*.csv -text
+results/wf07/**/*.json -text
+results/wf07/**/*.md -text
+docs/thesis-evidence/** -text

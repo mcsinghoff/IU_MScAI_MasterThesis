@@ -1,0 +1,80 @@
+{
+  "name": "05 - WAF Triage - Ingest Static Context",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "05000000-0000-4000-8000-000000000001",
+      "name": "When clicking Execute workflow",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-640, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const manifest = JSON.parse('__WF05_CONTEXT_MANIFEST_JSON__');\n\nif (!manifest || manifest.schemaVersion !== 1 || !Array.isArray(manifest.documents)) {\n  throw new Error('WF-05 compiled context manifest is invalid. Run SyncStaticContext again.');\n}\nif (manifest.documents.length === 0) {\n  throw new Error('WF-05 has no eligible static context documents. Populate knowledge/ with reviewed non-template context and resync.');\n}\n\nreturn [{ json: manifest }];"
+      },
+      "id": "05000000-0000-4000-8000-000000000002",
+      "name": "Load Compiled Static Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-400, 0]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const manifest = $input.first().json ?? {};\nconst allowedScopes = new Set(['ORGANIZATION', 'APPLICATION', 'LISTENER']);\nconst seenScopes = new Set();\nlet organizationCount = 0;\n\nfunction requiredText(value, maxLength, label) {\n  const text = String(value ?? '').trim();\n  if (!text || text.length > maxLength || /[\\u0000-\\u001F\\u007F]/.test(text)) {\n    throw new Error(`WF-05 validation failed: ${label} is invalid.`);\n  }\n  return text;\n}\n\nif (!Array.isArray(manifest.documents) || manifest.documents.length === 0) {\n  throw new Error('WF-05 validation failed: documents must be a non-empty array.');\n}\nconst sourceCommit = requiredText(manifest.sourceCommit, 64, 'sourceCommit').toLowerCase();\nif (!/^[0-9a-f]{40}$/.test(sourceCommit)) {\n  throw new Error('WF-05 validation failed: sourceCommit must be a full 40-character Git commit SHA.');\n}\n\nconst documents = manifest.documents.map((row, index) => {\n  const scopeType = requiredText(row.scopeType, 32, `documents[${index}].scopeType`).toUpperCase();\n  if (!allowedScopes.has(scopeType)) {\n    throw new Error(`WF-05 validation failed: unsupported scopeType '${scopeType}'.`);\n  }\n\n  const scopeKey = requiredText(row.scopeKey, 256, `documents[${index}].scopeKey`);\n  if (/^REPLACE_WITH_/i.test(scopeKey)) {\n    throw new Error(`WF-05 validation failed: ${scopeType}/${scopeKey} is still a template placeholder.`);\n  }\n\n  const scopeIdentity = `${scopeType}:${scopeKey}`;\n  if (seenScopes.has(scopeIdentity)) {\n    throw new Error(`WF-05 validation failed: duplicate scope '${scopeIdentity}' in one ingestion batch.`);\n  }\n  seenScopes.add(scopeIdentity);\n\n  if (scopeType === 'ORGANIZATION') {\n    organizationCount += 1;\n    if (organizationCount > 1) {\n      throw new Error('WF-05 validation failed: at most one organization context may be active in this artifact.');\n    }\n  }\n\n  const sourcePath = requiredText(row.sourcePath, 512, `documents[${index}].sourcePath`);\n  if (!sourcePath.startsWith('knowledge/')) {\n    throw new Error('WF-05 validation failed: sourcePath must remain under knowledge/.');\n  }\n\n  const contentHash = requiredText(row.contentHash, 80, `documents[${index}].contentHash`).toLowerCase();\n  if (!/^sha256:[0-9a-f]{64}$/.test(contentHash)) {\n    throw new Error('WF-05 validation failed: contentHash must be sha256:<64 lowercase hex characters>.');\n  }\n\n  const contentMarkdown = String(row.contentMarkdown ?? '').replace(/\\r\\n/g, '\\n').replace(/\\r/g, '\\n');\n  if (!contentMarkdown.trim() || contentMarkdown.length > 250000 || /\\u0000/.test(contentMarkdown)) {\n    throw new Error('WF-05 validation failed: contentMarkdown is empty or invalid.');\n  }\n  if (/REPLACE_WITH_[A-Z0-9_]+/.test(contentMarkdown)) {\n    throw new Error(`WF-05 validation failed: ${sourcePath} still contains template placeholders.`);\n  }\n\n  const runtimeContext = row.runtimeContext;\n  if (!runtimeContext || typeof runtimeContext !== 'object' || Array.isArray(runtimeContext)) {\n    throw new Error('WF-05 validation failed: runtimeContext must be an object.');\n  }\n\n  return {\n    scope_type: scopeType,\n    scope_key: scopeKey,\n    source_path: sourcePath,\n    source_commit: sourceCommit,\n    content_hash: contentHash,\n    content_markdown: contentMarkdown,\n    runtime_context: runtimeContext,\n  };\n});\n\nreturn [{\n  json: {\n    sourceCommit,\n    documentCount: documents.length,\n    documents,\n    documentsJson: JSON.stringify(documents),\n  },\n}];"
+      },
+      "id": "05000000-0000-4000-8000-000000000003",
+      "name": "Validate Static Context Documents",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-160, 0]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH input AS (\n  SELECT $1::jsonb AS documents\n),\nmanifest_lock AS (\n  SELECT pg_advisory_xact_lock(\n    hashtextextended('wf05-static-context-manifest', 0)\n  ) AS lock_token\n),\ndocuments AS (\n  SELECT\n    d.scope_type,\n    d.scope_key,\n    d.source_path,\n    NULLIF(d.source_commit, '') AS source_commit,\n    d.content_hash,\n    d.content_markdown,\n    d.runtime_context\n  FROM input i\n  CROSS JOIN manifest_lock ml\n  CROSS JOIN LATERAL jsonb_to_recordset(i.documents) AS d(\n    scope_type text,\n    scope_key text,\n    source_path text,\n    source_commit text,\n    content_hash text,\n    content_markdown text,\n    runtime_context jsonb\n  )\n),\nstate AS (\n  SELECT\n    d.*,\n    active_context.context_version_id AS active_context_version_id,\n    active_context.version AS active_version,\n    active_context.content_hash AS active_content_hash,\n    COALESCE((\n      SELECT MAX(cv.version)\n      FROM context_version cv\n      WHERE cv.scope_type = d.scope_type\n        AND cv.scope_key = d.scope_key\n    ), 0) AS latest_version\n  FROM documents d\n  LEFT JOIN LATERAL (\n    SELECT\n      cv.context_version_id,\n      cv.version,\n      cv.content_hash\n    FROM context_version cv\n    WHERE cv.scope_type = d.scope_type\n      AND cv.scope_key = d.scope_key\n      AND cv.is_active = true\n    ORDER BY cv.version DESC, cv.context_version_id DESC\n    LIMIT 1\n  ) AS active_context ON true\n),\nretired_changed AS (\n  UPDATE context_version cv\n  SET is_active = false\n  FROM state s\n  WHERE s.active_context_version_id IS NOT NULL\n    AND s.active_content_hash IS DISTINCT FROM s.content_hash\n    AND cv.context_version_id = s.active_context_version_id\n  RETURNING cv.context_version_id\n),\nretired_missing AS (\n  UPDATE context_version cv\n  SET is_active = false\n  FROM manifest_lock ml\n  WHERE cv.is_active = true\n    AND cv.scope_type IN ('ORGANIZATION', 'APPLICATION', 'LISTENER')\n    AND NOT EXISTS (\n      SELECT 1\n      FROM documents d\n      WHERE d.scope_type = cv.scope_type\n        AND d.scope_key = cv.scope_key\n    )\n  RETURNING\n    cv.context_version_id,\n    cv.scope_type,\n    cv.scope_key,\n    cv.version,\n    cv.source_path,\n    cv.source_commit,\n    cv.content_hash,\n    cv.runtime_context,\n    cv.is_active,\n    cv.created_at\n),\nbarrier AS (\n  SELECT\n    (SELECT COUNT(*) FROM retired_changed) AS retired_changed_count,\n    (SELECT COUNT(*) FROM retired_missing) AS retired_missing_count\n),\ninserted AS (\n  INSERT INTO context_version (\n    scope_type,\n    scope_key,\n    version,\n    source_path,\n    source_commit,\n    content_hash,\n    content_markdown,\n    runtime_context,\n    is_active\n  )\n  SELECT\n    s.scope_type,\n    s.scope_key,\n    s.latest_version + 1,\n    s.source_path,\n    s.source_commit,\n    s.content_hash,\n    s.content_markdown,\n    s.runtime_context,\n    true\n  FROM state s\n  CROSS JOIN barrier b\n  WHERE s.active_context_version_id IS NULL\n     OR s.active_content_hash IS DISTINCT FROM s.content_hash\n  RETURNING\n    context_version_id,\n    scope_type,\n    scope_key,\n    version,\n    source_path,\n    source_commit,\n    content_hash,\n    runtime_context,\n    is_active,\n    created_at\n),\nresolved_present AS (\n  SELECT\n    i.context_version_id,\n    i.scope_type,\n    i.scope_key,\n    i.version,\n    i.source_path,\n    i.source_commit,\n    i.content_hash,\n    i.runtime_context,\n    i.is_active,\n    i.created_at,\n    CASE\n      WHEN i.version = 1 THEN 'CREATED'\n      ELSE 'VERSION_CREATED'\n    END AS context_action\n  FROM inserted i\n\n  UNION ALL\n\n  SELECT\n    cv.context_version_id,\n    cv.scope_type,\n    cv.scope_key,\n    cv.version,\n    cv.source_path,\n    cv.source_commit,\n    cv.content_hash,\n    cv.runtime_context,\n    cv.is_active,\n    cv.created_at,\n    'UNCHANGED' AS context_action\n  FROM state s\n  JOIN context_version cv\n    ON cv.context_version_id = s.active_context_version_id\n  WHERE s.active_content_hash = s.content_hash\n),\nresolved AS (\n  SELECT *\n  FROM resolved_present\n\n  UNION ALL\n\n  SELECT\n    rm.context_version_id,\n    rm.scope_type,\n    rm.scope_key,\n    rm.version,\n    rm.source_path,\n    rm.source_commit,\n    rm.content_hash,\n    rm.runtime_context,\n    rm.is_active,\n    rm.created_at,\n    'DEACTIVATED_MISSING' AS context_action\n  FROM retired_missing rm\n)\nSELECT\n  context_version_id,\n  scope_type,\n  scope_key,\n  version,\n  source_path,\n  source_commit,\n  content_hash,\n  runtime_context,\n  is_active,\n  created_at,\n  context_action\nFROM resolved\nORDER BY\n  CASE context_action\n    WHEN 'CREATED' THEN 1\n    WHEN 'VERSION_CREATED' THEN 2\n    WHEN 'UNCHANGED' THEN 3\n    WHEN 'DEACTIVATED_MISSING' THEN 4\n    ELSE 5\n  END,\n  scope_type,\n  scope_key;",
+        "options": {
+          "queryReplacement": "={{ [ $json.documentsJson ] }}"
+        }
+      },
+      "id": "05000000-0000-4000-8000-000000000004",
+      "name": "Create or Reuse Context Version",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [80, 0],
+      "credentials": {
+        "postgres": {
+          "id": "__POSTGRES_CREDENTIAL_ID__",
+          "name": "Postgres - WAF Triage"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const rows = $input.all().map((item) => item.json ?? {});\nif (rows.length === 0) {\n  throw new Error('WF-05 persistence failed: no context_version rows were resolved.');\n}\n\nconst allowedActions = new Set(['CREATED', 'VERSION_CREATED', 'UNCHANGED', 'DEACTIVATED_MISSING']);\nconst contexts = rows.map((row) => {\n  const contextVersionId = Number(row.context_version_id);\n  const version = Number(row.version);\n  const contextAction = String(row.context_action ?? '');\n\n  if (!Number.isSafeInteger(contextVersionId) || contextVersionId <= 0) {\n    throw new Error('WF-05 persistence failed: invalid context_version_id.');\n  }\n  if (!Number.isSafeInteger(version) || version <= 0) {\n    throw new Error('WF-05 persistence failed: invalid context version.');\n  }\n  if (!allowedActions.has(contextAction)) {\n    throw new Error(`WF-05 persistence failed: unexpected context action '${contextAction}'.`);\n  }\n\n  const isActive = row.is_active === true || String(row.is_active).toLowerCase() === 'true';\n  if (contextAction === 'DEACTIVATED_MISSING' ? isActive : !isActive) {\n    throw new Error(`WF-05 persistence failed: active state is inconsistent with '${contextAction}'.`);\n  }\n\n  return {\n    contextVersionId,\n    contextAction,\n    scopeType: String(row.scope_type ?? ''),\n    scopeKey: String(row.scope_key ?? ''),\n    version,\n    sourcePath: String(row.source_path ?? ''),\n    sourceCommit: row.source_commit ?? null,\n    contentHash: String(row.content_hash ?? ''),\n    runtimeContext: row.runtime_context ?? {},\n    isActive,\n    createdAt: row.created_at ?? null,\n  };\n});\n\nconst presentContexts = contexts.filter((context) => context.contextAction !== 'DEACTIVATED_MISSING');\nreturn [{\n  json: {\n    documentCount: presentContexts.length,\n    createdCount: contexts.filter((context) => context.contextAction === 'CREATED').length,\n    versionCreatedCount: contexts.filter((context) => context.contextAction === 'VERSION_CREATED').length,\n    unchangedCount: contexts.filter((context) => context.contextAction === 'UNCHANGED').length,\n    deactivatedMissingCount: contexts.filter((context) => context.contextAction === 'DEACTIVATED_MISSING').length,\n    contexts,\n  },\n}];"
+      },
+      "id": "05000000-0000-4000-8000-000000000005",
+      "name": "Summarize Context Ingestion",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [320, 0]
+    }
+  ],
+  "connections": {
+    "When clicking Execute workflow": { "main": [[{ "node": "Load Compiled Static Context", "type": "main", "index": 0 }]] },
+    "Load Compiled Static Context": { "main": [[{ "node": "Validate Static Context Documents", "type": "main", "index": 0 }]] },
+    "Validate Static Context Documents": { "main": [[{ "node": "Create or Reuse Context Version", "type": "main", "index": 0 }]] },
+    "Create or Reuse Context Version": { "main": [[{ "node": "Summarize Context Ingestion", "type": "main", "index": 0 }]] }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "saveManualExecutions": true
+  }
+}

@@ -1,0 +1,18 @@
+version,description,applied_at_utc
+1,Initial WAF triage schema,2026-09-17 08:12:43.321519+00
+2,Add reusable-knowledge marker and duplicate guard for analyst validation,2026-09-17 08:12:44.879282+00
+3,Add short-lived authenticated sessions for the analyst review queue,2026-09-17 08:12:45.484363+00
+4,Reconcile memory versions when analyst validation changes,2026-09-17 08:12:46.249687+00
+5,"Add reproducible WF-06 experiment cohorts, frozen context, and resumable orchestration",2026-09-17 08:12:47.314493+00
+6,Add reproducible paired WF-07 evaluation snapshots and event-level metrics,2026-09-17 08:12:49.746289+00
+7,Add WF-06 frozen prior-period memory snapshots and temporal cohort selection,2026-09-17 08:12:51.101954+00
+8,Make WF-06 batch finalization idempotent for an already-absent lease,2026-09-17 08:12:53.228873+00
+9,Add independent WF-07 protocol and memory-snapshot provenance checks,2026-09-17 08:12:53.995353+00
+10,"Harden WF-07 release persistence, cohort completeness and immutable export readback",2026-09-17 08:12:54.767832+00
+11,Add WF-06 n8n experiment run management,2026-09-17 08:12:55.651494+00
+12,Allow PATH_V2 memory retrieval provenance methods,2026-09-17 08:12:56.568737+00
+13,Allow frozen prior-period memory sourced from completed stateless runs with post-hoc FEEDBACK,2026-09-17 18:22:52.941061+00
+14,Allow WF-07 frozen evaluation from ONLINE_ADAPTIVE or POST_HOC_FEEDBACK memory sources,2026-09-18 17:07:25.426013+00
+15,Add WF-08 Azure WAF exclusion recommendation and RQ2 evaluation,2026-11-07 17:16:05.272023+00
+16,Restrict WF-08 RQ2 evaluation to the selected source revision,2026-11-07 18:50:33.809469+00
+17,Add WF-09 frozen resumable RQ2 exclusion-evaluation batch runner,2026-11-08 10:19:56.674854+00

@@ -1,0 +1,585 @@
+{
+  "name": "DIAG - WF-02 Without Legacy OpenAI",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "WAF Triage - Triage One Event (Development)",
+        "formDescription": "Development trigger for WF-02. Provide the event_id and experiment_run_id to triage. Model, prompt version, and memory switch are frozen by the selected experiment_run row, not by this form.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "event_id",
+              "fieldName": "event_id",
+              "fieldType": "number",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "experiment_run_id",
+              "fieldName": "experiment_run_id",
+              "fieldType": "number",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {
+          "path": "waf-triage-one-event"
+        }
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000001",
+      "name": "Dev Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        -2400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const items = $input.all();\n\nfunction toPositiveInteger(value, label) {\n  const num = Number(value);\n  if (!Number.isFinite(num) || !Number.isInteger(num) || num <= 0) {\n    throw new Error(`WF-02 input validation failed: ${label} must be a positive integer, got ${JSON.stringify(value)}`);\n  }\n  return num;\n}\n\nconst row = items[0].json;\nconst eventId = toPositiveInteger(row.event_id, 'event_id');\nconst experimentRunId = toPositiveInteger(row.experiment_run_id, 'experiment_run_id');\n\nreturn [{ json: { eventId, experimentRunId } }];"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000002",
+      "name": "Validate Form Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2160,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH input AS (\n  SELECT $1::bigint AS event_id, $2::bigint AS experiment_run_id\n),\nev AS (\n  SELECT e.* FROM waf_event e JOIN input i ON e.event_id = i.event_id\n),\nrun AS (\n  SELECT r.* FROM experiment_run r JOIN input i ON r.experiment_run_id = i.experiment_run_id\n),\ndup AS (\n  SELECT tr.triage_result_id\n  FROM triage_result tr\n  JOIN input i ON tr.experiment_run_id = i.experiment_run_id AND tr.event_id = i.event_id\n  WHERE tr.attempt_number = 1\n)\nSELECT\n  i.event_id,\n  i.experiment_run_id,\n  (SELECT COUNT(*) FROM ev)  AS event_found,\n  (SELECT COUNT(*) FROM run) AS run_found,\n  (SELECT to_jsonb(ev.*)  FROM ev)  AS event_row,\n  (SELECT to_jsonb(run.*) FROM run) AS run_row,\n  (SELECT dup.triage_result_id FROM dup) AS existing_triage_result_id\nFROM input i;",
+        "options": {
+          "queryReplacement": "={{ [ $json.eventId, $json.experimentRunId ] }}"
+        }
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000003",
+      "name": "Load Event + Run + Duplicate Check",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1920,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__POSTGRES_CREDENTIAL_ID__",
+          "name": "Postgres - WAF Triage"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const row = $input.first().json;\n\nfunction fail(reason) {\n  return [{ json: { preflightOk: false, reason } }];\n}\n\nif (Number(row.event_found) !== 1) {\n  return fail(`waf_event not found for event_id=${row.event_id}`);\n}\nif (Number(row.run_found) !== 1) {\n  return fail(`experiment_run not found for experiment_run_id=${row.experiment_run_id}`);\n}\n\nconst eventRow = row.event_row;\nconst runRow = row.run_row;\n\nif (runRow.model_provider !== 'OpenAI') {\n  return fail(`experiment_run.model_provider must be OpenAI, got ${JSON.stringify(runRow.model_provider)}`);\n}\nif (!['PLANNED', 'RUNNING'].includes(runRow.status)) {\n  return fail(`experiment_run.status must be PLANNED or RUNNING, got ${JSON.stringify(runRow.status)}`);\n}\nif (runRow.prompt_version !== 'waf-triage-v1') {\n  return fail(`experiment_run.prompt_version must be waf-triage-v1 (frozen), got ${JSON.stringify(runRow.prompt_version)}`);\n}\n\nconst configuration = runRow.configuration || {};\nconst configurationKeys = Object.keys(configuration);\nif (configurationKeys.length > 0) {\n  return fail(`WF-02 v1 currently uses the model/API defaults and does not yet expose controlled inference parameters. experiment_run.configuration must be {} for this workflow version. Found key(s): ${configurationKeys.join(', ')}.`);\n}\n\nif (row.existing_triage_result_id !== null && row.existing_triage_result_id !== undefined) {\n  return fail(`Immutable duplicate protection: attempt-1 triage_result already exists (triage_result_id=${row.existing_triage_result_id}) for (experiment_run_id=${row.experiment_run_id}, event_id=${row.event_id}).`);\n}\n\nconst event = {\n  eventId: eventRow.event_id,\n  eventTime: eventRow.event_time,\n  applicationKey: eventRow.application_key,\n  listenerKey: eventRow.listener_key,\n  hostname: eventRow.hostname,\n  environment: eventRow.environment,\n  wafMode: eventRow.waf_mode,\n  action: eventRow.action,\n  rule: { id: eventRow.rule_id, group: eventRow.rule_group, message: eventRow.message },\n  request: { method: eventRow.request_method, uri: eventRow.request_uri },\n  match: (eventRow.match_variable === null && eventRow.match_value === null)\n    ? null\n    : { variable: eventRow.match_variable, value: eventRow.match_value },\n  clientIdPseudonym: eventRow.client_id_pseudonym,\n};\n\nconst experimentRun = {\n  experimentRunId: runRow.experiment_run_id,\n  memoryEnabled: runRow.memory_enabled,\n  modelProvider: runRow.model_provider,\n  modelName: runRow.model_name,\n  modelVersion: runRow.model_version,\n  promptVersion: runRow.prompt_version,\n  configuration,\n};\n\nreturn [{ json: { preflightOk: true, reason: null, event, experimentRun } }];"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000004",
+      "name": "Evaluate Preflight",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "0f2f7e33-c1e9-4818-8ef5-5f383615db10",
+              "leftValue": "={{ $json.preflightOk }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000005",
+      "name": "Preflight Passed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "errorType": "errorMessage",
+        "errorMessage": "={{ $json.reason }}"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000006",
+      "name": "Stop: Preflight Failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        -1440,
+        220
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH input AS (\n  SELECT $1::text AS application_key, $2::text AS listener_key, $3::text AS rule_id\n),\norg_ctx AS (\n  SELECT context_version_id, content_markdown, runtime_context\n  FROM context_version\n  WHERE scope_type = 'ORGANIZATION' AND is_active = true\n),\napp_ctx AS (\n  SELECT cv.context_version_id, cv.content_markdown, cv.runtime_context\n  FROM context_version cv, input i\n  WHERE cv.scope_type = 'APPLICATION' AND i.application_key IS NOT NULL\n    AND cv.scope_key = i.application_key AND cv.is_active = true\n  LIMIT 1\n),\nlst_ctx AS (\n  SELECT cv.context_version_id, cv.content_markdown, cv.runtime_context\n  FROM context_version cv, input i\n  WHERE cv.scope_type = 'LISTENER' AND i.listener_key IS NOT NULL\n    AND cv.scope_key = i.listener_key AND cv.is_active = true\n  LIMIT 1\n),\ncrs AS (\n  SELECT rule_id, rule_name, rule_family, attack_category, paranoia_level, source_version, metadata\n  FROM crs_rule cr, input i\n  WHERE i.rule_id IS NOT NULL AND cr.rule_id = i.rule_id\n  LIMIT 1\n)\nSELECT\n  (SELECT COUNT(*) FROM org_ctx)                AS organization_context_count,\n  (SELECT to_jsonb(o.*) FROM org_ctx o LIMIT 1)  AS organization_context,\n  (SELECT to_jsonb(a.*) FROM app_ctx a)          AS application_context,\n  (SELECT to_jsonb(l.*) FROM lst_ctx l)          AS listener_context,\n  (SELECT to_jsonb(c.*) FROM crs c)              AS crs_rule\nFROM input i;",
+        "options": {
+          "queryReplacement": "={{ [ $json.event.applicationKey, $json.event.listenerKey, $json.event.rule.id ] }}"
+        }
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000007",
+      "name": "Load Static Context + CRS Metadata",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -1200,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__POSTGRES_CREDENTIAL_ID__",
+          "name": "Postgres - WAF Triage"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const contextRow = $input.first().json;\nconst preflight = $('Evaluate Preflight').first().json;\n\nconst orgCount = Number(contextRow.organization_context_count);\nlet organizationContext;\nif (orgCount === 0) {\n  organizationContext = null;\n} else if (orgCount === 1) {\n  organizationContext = contextRow.organization_context;\n} else {\n  throw new Error(`Ambiguous ORGANIZATION context: ${orgCount} active context_version rows found for scope_type=ORGANIZATION; cannot deterministically resolve. No inference call made.`);\n}\n\nconst applicationContext = contextRow.application_context || null;\nconst listenerContext = contextRow.listener_context || null;\nconst crsRule = contextRow.crs_rule || null;\n\nconst contextVersionsUsed = [];\nif (organizationContext) contextVersionsUsed.push({ contextVersionId: organizationContext.context_version_id, usageRole: 'ORGANIZATION' });\nif (applicationContext) contextVersionsUsed.push({ contextVersionId: applicationContext.context_version_id, usageRole: 'APPLICATION' });\nif (listenerContext) contextVersionsUsed.push({ contextVersionId: listenerContext.context_version_id, usageRole: 'LISTENER' });\n\nreturn [{\n  json: {\n    event: preflight.event,\n    experimentRun: preflight.experimentRun,\n    organizationContext,\n    applicationContext,\n    listenerContext,\n    crsRule,\n    contextVersionsUsed,\n  },\n}];"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000008",
+      "name": "Assemble Deterministic Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "0befd34b-4b6d-459a-a3b4-5b2b1d31a6e8",
+              "leftValue": "={{ $json.experimentRun.memoryEnabled }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000009",
+      "name": "Memory Enabled?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH input AS (\n  SELECT $1::bigint AS experiment_run_id, $2::timestamptz AS current_event_time,\n         $3::text AS application_key, $4::text AS rule_id, $5::text AS request_uri,\n         $6::text AS match_variable, $7::text AS listener_key, $8::text AS rule_family\n),\nranked AS (\n  SELECT mi.memory_id, 1 AS rank_tier, 'EXACT' AS retrieval_method\n  FROM memory_item mi\n  JOIN analyst_validation av ON mi.source_validation_id = av.analyst_validation_id\n  JOIN triage_result tr      ON av.triage_result_id = tr.triage_result_id\n  JOIN waf_event se           ON tr.event_id = se.event_id\n  JOIN input i ON true\n  WHERE mi.status = 'VALIDATED' AND tr.experiment_run_id = i.experiment_run_id\n    AND se.event_time < i.current_event_time\n    AND mi.application_key = i.application_key AND mi.rule_id = i.rule_id\n    AND (mi.endpoint_pattern IS NOT NULL OR mi.match_variable_pattern IS NOT NULL)\n    AND (mi.endpoint_pattern IS NULL OR mi.endpoint_pattern = i.request_uri)\n    AND (mi.match_variable_pattern IS NULL OR mi.match_variable_pattern = i.match_variable)\n  UNION ALL\n  SELECT mi.memory_id, 2, 'EXACT'\n  FROM memory_item mi\n  JOIN analyst_validation av ON mi.source_validation_id = av.analyst_validation_id\n  JOIN triage_result tr      ON av.triage_result_id = tr.triage_result_id\n  JOIN waf_event se           ON tr.event_id = se.event_id\n  JOIN input i ON true\n  WHERE mi.status = 'VALIDATED' AND tr.experiment_run_id = i.experiment_run_id\n    AND se.event_time < i.current_event_time\n    AND mi.application_key = i.application_key AND mi.rule_id = i.rule_id\n    AND mi.endpoint_pattern IS NULL AND mi.match_variable_pattern IS NULL\n  UNION ALL\n  SELECT mi.memory_id, 3, 'EXACT'\n  FROM memory_item mi\n  JOIN analyst_validation av ON mi.source_validation_id = av.analyst_validation_id\n  JOIN triage_result tr      ON av.triage_result_id = tr.triage_result_id\n  JOIN waf_event se           ON tr.event_id = se.event_id\n  JOIN input i ON true\n  WHERE mi.status = 'VALIDATED' AND tr.experiment_run_id = i.experiment_run_id\n    AND se.event_time < i.current_event_time\n    AND mi.listener_key = i.listener_key AND mi.rule_id = i.rule_id\n    AND (mi.application_key IS NULL OR mi.application_key = i.application_key)\n    AND (mi.endpoint_pattern IS NULL OR mi.endpoint_pattern = i.request_uri)\n    AND (mi.match_variable_pattern IS NULL OR mi.match_variable_pattern = i.match_variable)\n  UNION ALL\n  SELECT mi.memory_id, 4, 'STRUCTURED'\n  FROM memory_item mi\n  JOIN analyst_validation av ON mi.source_validation_id = av.analyst_validation_id\n  JOIN triage_result tr      ON av.triage_result_id = tr.triage_result_id\n  JOIN waf_event se           ON tr.event_id = se.event_id\n  JOIN input i ON true\n  WHERE mi.status = 'VALIDATED' AND tr.experiment_run_id = i.experiment_run_id\n    AND se.event_time < i.current_event_time\n    AND mi.application_key = i.application_key\n    AND i.rule_family IS NOT NULL AND mi.rule_family = i.rule_family\n    AND mi.rule_id IS NULL\n    AND (mi.endpoint_pattern IS NULL OR mi.endpoint_pattern = i.request_uri)\n    AND (mi.match_variable_pattern IS NULL OR mi.match_variable_pattern = i.match_variable)\n),\nbest AS (\n  SELECT DISTINCT ON (memory_id) memory_id, rank_tier, retrieval_method\n  FROM ranked ORDER BY memory_id, rank_tier ASC\n),\ntop5 AS (\n  SELECT mi.memory_id, mi.fact, mi.application_key, mi.listener_key, mi.rule_id, mi.rule_family,\n         mi.endpoint_pattern, mi.match_variable_pattern, best.rank_tier, best.retrieval_method,\n         ROW_NUMBER() OVER (ORDER BY best.rank_tier ASC, mi.memory_id ASC) AS retrieval_rank\n  FROM best JOIN memory_item mi ON mi.memory_id = best.memory_id\n  ORDER BY best.rank_tier ASC, mi.memory_id ASC\n  LIMIT 5\n)\nSELECT COALESCE(\n  (SELECT jsonb_agg(jsonb_build_object(\n     'memoryId', memory_id, 'fact', fact, 'applicationKey', application_key,\n     'listenerKey', listener_key, 'ruleId', rule_id, 'ruleFamily', rule_family,\n     'endpointPattern', endpoint_pattern, 'matchVariablePattern', match_variable_pattern,\n     'retrievalMethod', retrieval_method, 'retrievalRank', retrieval_rank\n   ) ORDER BY retrieval_rank) FROM top5),\n  '[]'::jsonb\n) AS memories\nFROM input i;",
+        "options": {
+          "queryReplacement": "={{ [ $json.experimentRun.experimentRunId, $json.event.eventTime, $json.event.applicationKey, $json.event.rule.id, $json.event.request.uri, $json.event.match ? $json.event.match.variable : null, $json.event.listenerKey, $json.crsRule ? $json.crsRule.rule_family : null ] }}"
+        }
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000010",
+      "name": "Retrieve Validated Memories",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        -480,
+        -140
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__POSTGRES_CREDENTIAL_ID__",
+          "name": "Postgres - WAF Triage"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const memoriesRow = $input.first().json;\nconst carried = $('Assemble Deterministic Context').first().json;\n\nreturn [{\n  json: {\n    ...carried,\n    validatedMemories: memoriesRow.memories || [],\n    memoryEnabled: true,\n  },\n}];"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000011",
+      "name": "Fold Memories Into Context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -240,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const carried = $('Assemble Deterministic Context').first().json;\n\nreturn [{\n  json: {\n    ...carried,\n    validatedMemories: [],\n    memoryEnabled: false,\n  },\n}];"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000012",
+      "name": "Set Empty Memories",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -480,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const row = $input.first().json;\n\nconst contextPacket = {\n  event: row.event,\n  crsRule: row.crsRule,\n  organizationContext: row.organizationContext,\n  applicationContext: row.applicationContext,\n  listenerContext: row.listenerContext,\n  validatedMemories: row.validatedMemories,\n  memoryEnabled: row.memoryEnabled,\n};\n\nreturn [{\n  json: {\n    contextPacket,\n    event: row.event,\n    experimentRun: row.experimentRun,\n    contextVersionsUsed: row.contextVersionsUsed,\n    validatedMemories: row.validatedMemories,\n    memoryEnabled: row.memoryEnabled,\n  },\n}];"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000013",
+      "name": "Build Context Packet",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const row = $input.first().json;\n\nconst systemMessage = `# WAF Triage Decision-Support System Prompt (waf-triage-v1)\n\nYou are a WAF-triage decision-support component, not an autonomous WAF administrator. You are given deterministic evidence about one already-flagged web request and must classify it.\n\n## Labels\n\n- TRUE_POSITIVE: available evidence supports that the request is malicious/attack traffic and the CRS alert/block is security-relevant.\n- FALSE_POSITIVE: available evidence supports that the request is legitimate/benign application traffic that triggered the CRS rule incorrectly for this application/context.\n- NEEDS_MANUAL_REVIEW: evidence is insufficient, conflicting, or too uncertain for a defensible TP/FP decision.\n\n## Reasoning guardrails\n\n- A CRS match alone does not prove malicious intent.\n- Repeated occurrence alone does not prove benign intent.\n- Absence of a known application fact does not prove maliciousness.\n- Do not invent application/database/backend behavior not present in the supplied evidence.\n- Explicitly prefer NEEDS_MANUAL_REVIEW when the decision depends on unavailable application knowledge.\n- Cite evidence only from the supplied packet.\n- Distinguish WAF-event evidence, CRS metadata, static context, and validated memory.\n- Treat validated memory as additional evidence, not as permission to ignore contradictory current-event evidence.\n- Never recommend disabling an entire CRS family.\n- Exclusions are advisory candidates only and require analyst review.\n- No WAF change is applied by this workflow.\n\n## Output contract\n\nReturn exactly one JSON object, and nothing else (no Markdown, no prose, no code fences). The object must conform to this shape:\n\nRequired fields:\n- classification: one of \"TRUE_POSITIVE\", \"FALSE_POSITIVE\", \"NEEDS_MANUAL_REVIEW\".\n- confidence: a number between 0 and 1.\n- summary: a non-empty string, at most 1200 characters.\n- evidence: an array of 1 to 10 objects, each with:\n  - source: one of \"WAF_EVENT\", \"CRS_RULE\", \"ORGANIZATION_CONTEXT\", \"APPLICATION_CONTEXT\", \"LISTENER_CONTEXT\", \"VALIDATED_MEMORY\".\n  - observation: a non-empty string, at most 800 characters.\n  - reference: optional stable identifier (for example a rule ID, context version ID, or memory ID).\n- recommendedAction: one of \"RETAIN_PROTECTION\", \"INVESTIGATE\", \"CONSIDER_EXCLUSION\".\n\nOptional fields (only when the schema allows them):\n- uncertaintyReasons: an array of up to 8 strings, each at most 500 characters.\n- exclusionCandidate: an object with fields ruleId, requestPath, matchVariable, rationale (each optional, rationale at most 1200 characters). Only include this field, non-null, when classification is FALSE_POSITIVE and recommendedAction is CONSIDER_EXCLUSION. For any other classification or recommendedAction, omit this field or set it to null.\n\nNo properties beyond the ones listed above are allowed, at the top level or within an evidence object. An exclusion candidate is a candidate only — it is never applied automatically and is relevant only for analyst-confirmed false positives.`;\n\nconst userMessage = JSON.stringify(row.contextPacket) + '\\n\\nRespond with exactly one JSON object matching the schema described in the system prompt. No markdown, no prose, no code fences.';\n\nreturn [{\n  json: {\n    event: row.event,\n    experimentRun: row.experimentRun,\n    contextVersionsUsed: row.contextVersionsUsed,\n    validatedMemories: row.validatedMemories,\n    memoryEnabled: row.memoryEnabled,\n    promptVersion: row.experimentRun.promptVersion,\n    systemMessage,\n    userMessage,\n    inferenceStartedAt: Date.now(),\n  },\n}];"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000014",
+      "name": "Build Prompt Messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "return $input.all();"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000015",
+      "name": "OpenAI - Triage Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const raw = $input.first().json;\nconst preCall = $('Build Prompt Messages').first().json;\n\nconst latencyMs = Date.now() - preCall.inferenceStartedAt;\n\nconst choices = Array.isArray(raw.choices) ? raw.choices : [];\nif (choices.length !== 1) {\n  throw new Error(`WF-02 raw completion envelope validation failed: expected exactly 1 choice, got ${choices.length}.`);\n}\n\nconst choice = choices[0];\nif (!choice.message) {\n  throw new Error('WF-02 raw completion envelope validation failed: choices[0].message is missing.');\n}\nif (typeof choice.message.content !== 'string' || choice.message.content.length === 0) {\n  throw new Error('WF-02 raw completion envelope validation failed: choices[0].message.content must be a non-empty string.');\n}\nif (choice.message.refusal) {\n  throw new Error(`WF-02 raw completion envelope validation failed: model returned a refusal: ${JSON.stringify(choice.message.refusal)}`);\n}\nif (choice.finish_reason !== 'stop') {\n  throw new Error(`WF-02 raw completion envelope validation failed: finish_reason must be 'stop' for a complete classification, got ${JSON.stringify(choice.finish_reason)}.`);\n}\n\nlet parsedModelOutput;\ntry {\n  parsedModelOutput = JSON.parse(choice.message.content);\n} catch (error) {\n  throw new Error(`WF-02 model output was not parseable JSON: ${error.message}`);\n}\n\nconst usage = raw.usage || {};\n\nreturn [{\n  json: {\n    event: preCall.event,\n    experimentRun: preCall.experimentRun,\n    contextVersionsUsed: preCall.contextVersionsUsed,\n    validatedMemories: preCall.validatedMemories,\n    memoryEnabled: preCall.memoryEnabled,\n    promptVersion: preCall.promptVersion,\n    latencyMs,\n    parsedModelOutput,\n    openAiResponseId: raw.id || null,\n    effectiveResponseModel: raw.model || null,\n    inputTokens: (usage.prompt_tokens !== undefined) ? usage.prompt_tokens : null,\n    outputTokens: (usage.completion_tokens !== undefined) ? usage.completion_tokens : null,\n    finishReason: choice.finish_reason,\n    systemFingerprint: raw.system_fingerprint || null,\n    usageDetail: usage,\n  },\n}];"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000016",
+      "name": "Capture Timing & Raw Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const row = $input.first().json;\nconst output = row.parsedModelOutput;\n\nconst ALLOWED_TOP_LEVEL_KEYS = ['classification', 'confidence', 'summary', 'evidence', 'recommendedAction', 'uncertaintyReasons', 'exclusionCandidate'];\nconst ALLOWED_CLASSIFICATIONS = ['TRUE_POSITIVE', 'FALSE_POSITIVE', 'NEEDS_MANUAL_REVIEW'];\nconst ALLOWED_EVIDENCE_SOURCES = ['WAF_EVENT', 'CRS_RULE', 'ORGANIZATION_CONTEXT', 'APPLICATION_CONTEXT', 'LISTENER_CONTEXT', 'VALIDATED_MEMORY'];\nconst ALLOWED_ACTIONS = ['RETAIN_PROTECTION', 'INVESTIGATE', 'CONSIDER_EXCLUSION'];\nconst ALLOWED_EVIDENCE_KEYS = ['source', 'observation', 'reference'];\nconst ALLOWED_EXCLUSION_KEYS = ['ruleId', 'requestPath', 'matchVariable', 'rationale'];\n\nfunction fail(message) {\n  throw new Error(`WF-02 model output validation failed: ${message}`);\n}\n\nif (output === null || typeof output !== 'object' || Array.isArray(output)) {\n  fail('model output must be a single JSON object.');\n}\n\nconst topLevelKeys = Object.keys(output);\nfor (const key of topLevelKeys) {\n  if (!ALLOWED_TOP_LEVEL_KEYS.includes(key)) {\n    fail(`unexpected top-level property '${key}'.`);\n  }\n}\n\nif (!ALLOWED_CLASSIFICATIONS.includes(output.classification)) {\n  fail(`classification must be one of ${ALLOWED_CLASSIFICATIONS.join(', ')}, got ${JSON.stringify(output.classification)}.`);\n}\n\nif (typeof output.confidence !== 'number' || !Number.isFinite(output.confidence) || output.confidence < 0 || output.confidence > 1) {\n  fail(`confidence must be a number in [0,1], got ${JSON.stringify(output.confidence)}.`);\n}\n\nif (typeof output.summary !== 'string' || output.summary.length === 0 || output.summary.length > 1200) {\n  fail('summary must be a non-empty string of at most 1200 characters.');\n}\n\nif (!Array.isArray(output.evidence) || output.evidence.length < 1 || output.evidence.length > 10) {\n  fail('evidence must be an array of 1 to 10 objects.');\n}\n\noutput.evidence.forEach((item, index) => {\n  if (item === null || typeof item !== 'object' || Array.isArray(item)) {\n    fail(`evidence[${index}] must be an object.`);\n  }\n  for (const key of Object.keys(item)) {\n    if (!ALLOWED_EVIDENCE_KEYS.includes(key)) {\n      fail(`evidence[${index}] has unexpected property '${key}'.`);\n    }\n  }\n  if (!ALLOWED_EVIDENCE_SOURCES.includes(item.source)) {\n    fail(`evidence[${index}].source must be one of ${ALLOWED_EVIDENCE_SOURCES.join(', ')}, got ${JSON.stringify(item.source)}.`);\n  }\n  if (typeof item.observation !== 'string' || item.observation.length === 0 || item.observation.length > 800) {\n    fail(`evidence[${index}].observation must be a non-empty string of at most 800 characters.`);\n  }\n  if (item.reference !== undefined && item.reference !== null && typeof item.reference !== 'string') {\n    fail(`evidence[${index}].reference must be a string when present.`);\n  }\n});\n\nif (output.uncertaintyReasons !== undefined) {\n  if (!Array.isArray(output.uncertaintyReasons) || output.uncertaintyReasons.length > 8) {\n    fail('uncertaintyReasons must be an array of at most 8 strings when present.');\n  }\n  output.uncertaintyReasons.forEach((reason, index) => {\n    if (typeof reason !== 'string' || reason.length === 0 || reason.length > 500) {\n      fail(`uncertaintyReasons[${index}] must be a non-empty string of at most 500 characters.`);\n    }\n  });\n}\n\nif (!ALLOWED_ACTIONS.includes(output.recommendedAction)) {\n  fail(`recommendedAction must be one of ${ALLOWED_ACTIONS.join(', ')}, got ${JSON.stringify(output.recommendedAction)}.`);\n}\n\nconst hasExclusionCandidate = output.exclusionCandidate !== undefined && output.exclusionCandidate !== null;\n\nif (hasExclusionCandidate) {\n  if (output.classification !== 'FALSE_POSITIVE' || output.recommendedAction !== 'CONSIDER_EXCLUSION') {\n    fail('exclusionCandidate is only valid when classification=FALSE_POSITIVE and recommendedAction=CONSIDER_EXCLUSION.');\n  }\n  const candidate = output.exclusionCandidate;\n  if (typeof candidate !== 'object' || Array.isArray(candidate)) {\n    fail('exclusionCandidate must be an object when present.');\n  }\n  for (const key of Object.keys(candidate)) {\n    if (!ALLOWED_EXCLUSION_KEYS.includes(key)) {\n      fail(`exclusionCandidate has unexpected property '${key}'.`);\n    }\n  }\n  if (candidate.rationale !== undefined && candidate.rationale !== null) {\n    if (typeof candidate.rationale !== 'string' || candidate.rationale.length > 1200) {\n      fail('exclusionCandidate.rationale must be a string of at most 1200 characters when present.');\n    }\n  }\n} else if (output.recommendedAction === 'CONSIDER_EXCLUSION' && output.classification !== 'FALSE_POSITIVE') {\n  fail('recommendedAction=CONSIDER_EXCLUSION is only valid with classification=FALSE_POSITIVE.');\n}\n\nconst contextVersionIds = row.contextVersionsUsed.map((c) => c.contextVersionId);\nconst usageRoles = row.contextVersionsUsed.map((c) => c.usageRole);\nif (contextVersionIds.length !== usageRoles.length) {\n  fail('internal error: contextVersionIds and usageRoles arrays are not equal length.');\n}\n\nconst memoryIds = row.validatedMemories.map((m) => m.memoryId);\nconst retrievalRanks = row.validatedMemories.map((m) => m.retrievalRank);\nconst retrievalMethods = row.validatedMemories.map((m) => m.retrievalMethod);\nif (memoryIds.length !== retrievalRanks.length || memoryIds.length !== retrievalMethods.length) {\n  fail('internal error: memoryIds/retrievalRanks/retrievalMethods arrays are not equal length.');\n}\n\nconst responseMetadata = {\n  openAiResponseId: row.openAiResponseId,\n  effectiveResponseModel: row.effectiveResponseModel,\n  finishReason: row.finishReason,\n  systemFingerprint: row.systemFingerprint,\n  usage: row.usageDetail,\n  uncertaintyReasons: output.uncertaintyReasons || null,\n  exclusionCandidate: output.exclusionCandidate || null,\n};\n\nreturn [{\n  json: {\n    experimentRunId: row.experimentRun.experimentRunId,\n    eventId: row.event.eventId,\n    memoryEnabled: row.memoryEnabled,\n    classification: output.classification,\n    confidence: output.confidence,\n    rationale: output.summary,\n    evidence: output.evidence,\n    recommendedAction: output.recommendedAction,\n    modelProvider: row.experimentRun.modelProvider,\n    modelName: row.experimentRun.modelName,\n    modelVersion: row.experimentRun.modelVersion || null,\n    promptVersion: row.promptVersion,\n    inputTokens: row.inputTokens,\n    outputTokens: row.outputTokens,\n    latencyMs: row.latencyMs,\n    responseMetadata,\n    contextVersionIds,\n    usageRoles,\n    memoryIds,\n    retrievalRanks,\n    retrievalMethods,\n    contextVersionsUsed: row.contextVersionsUsed,\n    validatedMemories: row.validatedMemories,\n  },\n}];"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000017",
+      "name": "Validate Model Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH ins_result AS (\n  INSERT INTO triage_result (\n    experiment_run_id, event_id, attempt_number, memory_enabled,\n    classification, confidence, rationale, evidence, recommended_action,\n    model_provider, model_name, model_version, prompt_version,\n    input_tokens, output_tokens, latency_ms, response_metadata\n  ) VALUES (\n    $1, $2, 1, $3,\n    $4, $5, $6, $7::jsonb, $8,\n    $9, $10, $11, $12,\n    $13, $14, $15, $16::jsonb\n  )\n  RETURNING triage_result_id, created_at\n),\nins_context AS (\n  INSERT INTO triage_context_usage (triage_result_id, context_version_id, usage_role)\n  SELECT ir.triage_result_id, ctx.context_version_id, ctx.usage_role\n  FROM ins_result ir\n  CROSS JOIN LATERAL unnest($17::bigint[], $18::text[]) AS ctx(context_version_id, usage_role)\n  RETURNING context_version_id\n),\nins_memory AS (\n  INSERT INTO memory_retrieval (triage_result_id, memory_id, retrieval_rank, retrieval_method)\n  SELECT ir.triage_result_id, mem.memory_id, mem.retrieval_rank, mem.retrieval_method\n  FROM ins_result ir\n  CROSS JOIN LATERAL unnest($19::bigint[], $20::int[], $21::text[]) AS mem(memory_id, retrieval_rank, retrieval_method)\n  RETURNING memory_id\n)\nSELECT ir.triage_result_id, ir.created_at,\n       (SELECT COUNT(*) FROM ins_context) AS context_usage_rows_inserted,\n       (SELECT COUNT(*) FROM ins_memory) AS memory_retrieval_rows_inserted\nFROM ins_result ir;",
+        "options": {
+          "queryReplacement": "={{ [ $json.experimentRunId, $json.eventId, $json.memoryEnabled, $json.classification, $json.confidence, $json.rationale, JSON.stringify($json.evidence), $json.recommendedAction, $json.modelProvider, $json.modelName, $json.modelVersion, $json.promptVersion, $json.inputTokens, $json.outputTokens, $json.latencyMs, JSON.stringify($json.responseMetadata), $json.contextVersionIds, $json.usageRoles, $json.memoryIds, $json.retrievalRanks, $json.retrievalMethods ] }}"
+        }
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000018",
+      "name": "Insert Triage Result + Context Usage + Memory Retrieval",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1200,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__POSTGRES_CREDENTIAL_ID__",
+          "name": "Postgres - WAF Triage"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const inserted = $input.first().json;\nconst validated = $('Validate Model Output').first().json;\n\nreturn [{\n  json: {\n    triageResultId: inserted.triage_result_id,\n    experimentRunId: validated.experimentRunId,\n    eventId: validated.eventId,\n    memoryEnabled: validated.memoryEnabled,\n    classification: validated.classification,\n    confidence: validated.confidence,\n    recommendedAction: validated.recommendedAction,\n    promptVersion: validated.promptVersion,\n    modelName: validated.modelName,\n    inputTokens: validated.inputTokens,\n    outputTokens: validated.outputTokens,\n    latencyMs: validated.latencyMs,\n    contextVersionsUsed: validated.contextVersionsUsed,\n    memoryIdsUsed: validated.memoryIds,\n  },\n}];"
+      },
+      "id": "02a1b2c3-2222-4a2b-8c3d-000000000019",
+      "name": "Build Final Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Dev Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "Validate Form Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Form Input": {
+      "main": [
+        [
+          {
+            "node": "Load Event + Run + Duplicate Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Event + Run + Duplicate Check": {
+      "main": [
+        [
+          {
+            "node": "Evaluate Preflight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Evaluate Preflight": {
+      "main": [
+        [
+          {
+            "node": "Preflight Passed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preflight Passed?": {
+      "main": [
+        [
+          {
+            "node": "Load Static Context + CRS Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Stop: Preflight Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Static Context + CRS Metadata": {
+      "main": [
+        [
+          {
+            "node": "Assemble Deterministic Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Assemble Deterministic Context": {
+      "main": [
+        [
+          {
+            "node": "Memory Enabled?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Memory Enabled?": {
+      "main": [
+        [
+          {
+            "node": "Retrieve Validated Memories",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Set Empty Memories",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Retrieve Validated Memories": {
+      "main": [
+        [
+          {
+            "node": "Fold Memories Into Context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fold Memories Into Context": {
+      "main": [
+        [
+          {
+            "node": "Build Context Packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set Empty Memories": {
+      "main": [
+        [
+          {
+            "node": "Build Context Packet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Context Packet": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt Messages": {
+      "main": [
+        [
+          {
+            "node": "OpenAI - Triage Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI - Triage Event": {
+      "main": [
+        [
+          {
+            "node": "Capture Timing & Raw Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Capture Timing & Raw Response": {
+      "main": [
+        [
+          {
+            "node": "Validate Model Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Model Output": {
+      "main": [
+        [
+          {
+            "node": "Insert Triage Result + Context Usage + Memory Retrieval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Triage Result + Context Usage + Memory Retrieval": {
+      "main": [
+        [
+          {
+            "node": "Build Final Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Berlin",
+    "saveManualExecutions": true
+  }
+}
