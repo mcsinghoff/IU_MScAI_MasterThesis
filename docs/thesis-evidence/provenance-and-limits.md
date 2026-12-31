@@ -22,11 +22,7 @@ Sources: [July export](../../results/wf07/2026-07-artificial-data-1000/wf07-eval
 
 The `SINGLE_EXPERT` category is the evaluator's single-vote resolution category. It does not demonstrate a second independent analyst, blinded review, or agreement between multiple analysts. Conversely, the import key and batch timestamps do not demonstrate the absence of analyst involvement. Avoid changing either the historical records or the thesis claims merely to make these labels appear more independent.
 
-## Development exclusions and timing
 
-All six development events have recorded WF-08 activity on 7 November 2026. Their IDs appear in the final batch's exclusion list at creation/start on 8 November 2026, before its completion on 10 November. The supported reason is prior development exposure. These rows do not identify a unique software defect for each case or the precise time when the researcher first decided to exclude it.
-
-The original development output lacked column headers. The repeated third value `468` is preserved as an uninterpreted source column, rather than relabeled as a count, ID, or version without evidence. It is not needed to establish the development-before-final-batch chronology.
 
 ## Frozen protocol evidence
 
