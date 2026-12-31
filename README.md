@@ -6,7 +6,6 @@
 
 This thesis uses Design Science Research to build and evaluate a large language model (LLM) agent for **post-detection triage**. The agent interprets individual OWASP Core Rule Set (CRS) matches exported from the Azure Application Gateway web application firewall (WAF). A single request can trigger several matches before the firewall decides whether to block it.
 
-In [synthetic event 207](docs/thesis-evidence/illustrative-cases.md), rule `941130` matched `base64` in a PNG upload. Without memory, the agent requested manual review. With a stored fact confirming that the endpoint accepts encoded images, the same model correctly classified the upload as benign.
 
 ## How the prototype works
 
